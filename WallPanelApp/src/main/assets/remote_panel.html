@@ -268,6 +268,46 @@
   }
   .check-item input { width: auto; accent-color: var(--accent); }
 
+  .tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 14px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+  }
+  .tab-btn {
+    padding: 7px 12px;
+    border-radius: 8px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 0.83rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .tab-btn.active {
+    background: rgba(56, 189, 248, 0.16);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .tab-pane { display: none; }
+  .tab-pane.active { display: block; }
+  .sub-title {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--text);
+    margin: 12px 0 8px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+  }
+  .sensor-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+  }
+
   .field { margin-bottom: 11px; }
   .current-url-box {
     font-size: 0.8rem;
@@ -598,41 +638,256 @@
       </div>
     </section>
 
-    <!-- IMPOSTAZIONI REMOTE -->
+    <!-- IMPOSTAZIONI REMOTE & ADDITIONAL SETTINGS -->
     <section class="card full">
       <h2>
-        <span>Impostazioni Remote</span>
-        <button class="primary small" onclick="saveSettings()">Salva impostazioni</button>
+        <span>Impostazioni &amp; Additional Settings</span>
+        <button class="primary small" onclick="saveSettings()">Salva tutto</button>
       </h2>
 
-      <div class="row">
-        <div class="field grow">
-          <label>Timeout inattività screensaver (secondi)</label>
-          <input type="number" id="setInactivitySec" min="5" max="86400" value="300">
+      <div class="tabs">
+        <button class="tab-btn active" onclick="switchSettingsTab('tabMqtt', this)">MQTT &amp; Home Assistant</button>
+        <button class="tab-btn" onclick="switchSettingsTab('tabHttp', this)">HTTP &amp; MJPEG</button>
+        <button class="tab-btn" onclick="switchSettingsTab('tabCamera', this)">Fotocamera / Movimento / Volto / QR</button>
+        <button class="tab-btn" onclick="switchSettingsTab('tabSensors', this)">Sensori</button>
+        <button class="tab-btn" onclick="switchSettingsTab('tabScreen', this)">Schermo &amp; Screensaver</button>
+        <button class="tab-btn" onclick="switchSettingsTab('tabGeneral', this)">Generale &amp; Pulsante</button>
+      </div>
+
+      <!-- TAB MQTT -->
+      <div id="tabMqtt" class="tab-pane active">
+        <div class="check-grid" style="margin-top:0;">
+          <label class="check-item"><input type="checkbox" id="chkMqttEnabled"> Abilita client MQTT</label>
+          <label class="check-item"><input type="checkbox" id="chkMqttTls"> Connessione TLS/SSL</label>
+          <label class="check-item"><input type="checkbox" id="chkMqttDiscovery"> Home Assistant Discovery</label>
+          <label class="check-item"><input type="checkbox" id="chkMqttLegacy"> Nomi entità legacy (pre-2023.08)</label>
         </div>
-        <div class="field grow">
-          <label>Riduzione luminosità screensaver (%)</label>
-          <input type="number" id="setDimValue" min="0" max="99" value="25">
+
+        <div class="row">
+          <div class="field grow">
+            <label>Broker MQTT (IP o hostname)</label>
+            <input type="text" id="setMqttBroker" placeholder="192.168.1.10">
+          </div>
+          <div class="field" style="flex:0 1 130px;">
+            <label>Porta</label>
+            <input type="number" id="setMqttPort" min="1" max="65535" value="1883">
+          </div>
+          <div class="field" style="flex:0 1 150px;">
+            <label>Versione MQTT</label>
+            <select id="setMqttVersion">
+              <option value="5.0">MQTT 5.0</option>
+              <option value="3.1.1">MQTT 3.1.1</option>
+            </select>
+          </div>
         </div>
-        <div class="field grow">
-          <label>Nome dispositivo Home Assistant (MQTT Discovery)</label>
-          <input type="text" id="setHaName" placeholder="WallPanel Mi Pad 5">
+
+        <div class="row">
+          <div class="field grow">
+            <label>Base Topic</label>
+            <input type="text" id="setMqttBaseTopic" placeholder="wallpanel/mipad5/">
+          </div>
+          <div class="field grow">
+            <label>Client ID</label>
+            <input type="text" id="setMqttClientId" placeholder="mipad5">
+          </div>
+        </div>
+
+        <div class="row">
+          <div class="field grow">
+            <label>Username MQTT</label>
+            <input type="text" id="setMqttUser" placeholder="Opzionale">
+          </div>
+          <div class="field grow">
+            <label>Password MQTT</label>
+            <input type="password" id="setMqttPass" placeholder="Opzionale">
+          </div>
+        </div>
+
+        <div class="row">
+          <div class="field grow">
+            <label>Discovery Topic Home Assistant</label>
+            <input type="text" id="setMqttDiscoveryTopic" placeholder="homeassistant">
+          </div>
+          <div class="field grow">
+            <label>Nome dispositivo Home Assistant</label>
+            <input type="text" id="setHaName" placeholder="WallPanel Mi Pad 5">
+          </div>
         </div>
       </div>
 
-      <div class="field">
-        <label>URL Screensaver Web (se attivo)</label>
-        <input type="url" id="setWebScreensaverUrl" placeholder="https://...">
+      <!-- TAB HTTP & MJPEG -->
+      <div id="tabHttp" class="tab-pane">
+        <div class="check-grid" style="margin-top:0;">
+          <label class="check-item"><input type="checkbox" id="chkHttpRest"> REST API &amp; Pannello Web attivi</label>
+          <label class="check-item"><input type="checkbox" id="chkHttpMjpeg"> Streaming fotocamera MJPEG</label>
+        </div>
+
+        <div class="row">
+          <div class="field" style="flex:0 1 180px;">
+            <label>Porta HTTP</label>
+            <input type="number" id="setHttpPort" min="1024" max="65535" value="2971">
+          </div>
+          <div class="field" style="flex:0 1 200px;">
+            <label>Max stream MJPEG simultanei</label>
+            <input type="number" id="setHttpMjpegMax" min="1" max="10" value="1">
+          </div>
+          <div class="field grow">
+            <label>URL Stream MJPEG</label>
+            <div class="current-url-box" style="margin:0;">
+              <a id="linkMjpegStream" href="/camera/stream" target="_blank" style="color:var(--accent);">/camera/stream</a>
+              <span style="color:var(--muted);"> (richiede Fotocamera + MJPEG attivi)</span>
+            </div>
+          </div>
+        </div>
       </div>
 
-      <div class="check-grid">
-        <label class="check-item"><input type="checkbox" id="chkClockSaver"> Screensaver Orologio</label>
-        <label class="check-item"><input type="checkbox" id="chkDimSaver"> Screensaver Dim (abbassa luce)</label>
-        <label class="check-item"><input type="checkbox" id="chkWebSaver"> Screensaver Pagina Web</label>
-        <label class="check-item"><input type="checkbox" id="chkUseBright"> Controllo luminosità di sistema</label>
-        <label class="check-item"><input type="checkbox" id="chkRefresh"> Pull-to-refresh abilitato</label>
-        <label class="check-item"><input type="checkbox" id="chkRefreshDisc"> Ricarica su riconnessione Wi-Fi</label>
-        <label class="check-item"><input type="checkbox" id="chkIgnoreSsl"> Ignora errori SSL</label>
+      <!-- TAB CAMERA / MOTION / FACE / QR -->
+      <div id="tabCamera" class="tab-pane">
+        <div class="check-grid" style="margin-top:0;">
+          <label class="check-item"><input type="checkbox" id="chkCamEnabled"> Abilita Fotocamera</label>
+          <label class="check-item"><input type="checkbox" id="chkCamQr"> Lettore QR Code</label>
+        </div>
+
+        <div class="row">
+          <div class="field grow">
+            <label>Fotocamera (ID)</label>
+            <select id="setCamId">
+              <option value="0">Camera 0</option>
+              <option value="1">Camera 1</option>
+            </select>
+          </div>
+          <div class="field" style="flex:0 1 150px;">
+            <label>FPS (1–30)</label>
+            <input type="number" id="setCamFps" min="1" max="30" value="15">
+          </div>
+          <div class="field" style="flex:0 1 180px;">
+            <label>Rotazione immagine</label>
+            <select id="setCamRotate">
+              <option value="0">0° (Normale)</option>
+              <option value="-90">-90°</option>
+              <option value="90">90°</option>
+              <option value="-180">-180°</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="sub-title">Rilevamento Movimento</div>
+        <div class="check-grid" style="margin-top:0;">
+          <label class="check-item"><input type="checkbox" id="chkMotionEnabled"> Abilita Movimento</label>
+          <label class="check-item"><input type="checkbox" id="chkMotionWake"> Sveglia schermo su movimento</label>
+          <label class="check-item"><input type="checkbox" id="chkMotionBright"> Ripristina luminosità su movimento</label>
+        </div>
+        <div class="row">
+          <div class="field grow">
+            <label>Reset stato movimento (secondi)</label>
+            <input type="number" id="setMotionReset" min="1" max="3600" value="30">
+          </div>
+          <div class="field grow">
+            <label>Sensibilità / Leniency (1–100)</label>
+            <input type="number" id="setMotionLeniency" min="1" max="100" value="20">
+          </div>
+          <div class="field grow">
+            <label>Luminosità minima (Min Luma)</label>
+            <input type="number" id="setMotionMinLuma" min="0" max="10000" value="1000">
+          </div>
+        </div>
+
+        <div class="sub-title">Rilevamento Volto</div>
+        <div class="check-grid" style="margin-top:0;">
+          <label class="check-item"><input type="checkbox" id="chkFaceEnabled"> Abilita Volto</label>
+          <label class="check-item"><input type="checkbox" id="chkFaceWake"> Sveglia schermo su volto</label>
+          <label class="check-item"><input type="checkbox" id="chkFaceRot"> Controlla rotazione volto</label>
+        </div>
+        <div class="row">
+          <div class="field" style="flex:0 1 220px;">
+            <label>Dimensione minima volto (%)</label>
+            <input type="number" id="setFaceSize" min="0" max="100" value="0">
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB SENSORS -->
+      <div id="tabSensors" class="tab-pane">
+        <div class="check-grid" style="margin-top:0;">
+          <label class="check-item"><input type="checkbox" id="chkSensorsEnabled"> Abilita invio sensori via MQTT</label>
+        </div>
+        <div class="row">
+          <div class="field" style="flex:0 1 240px;">
+            <label>Frequenza invio sensori (secondi)</label>
+            <input type="number" id="setSensorFreq" min="5" max="86400" value="60">
+          </div>
+          <div class="field grow">
+            <label>Sensori rilevati su questo dispositivo</label>
+            <div id="sensorChips" class="sensor-chips">
+              <span class="badge">Batteria (%)</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB SCREEN & SCREENSAVER -->
+      <div id="tabScreen" class="tab-pane">
+        <div class="row">
+          <div class="field grow">
+            <label>Timeout inattività screensaver (secondi)</label>
+            <input type="number" id="setInactivitySec" min="5" max="86400" value="300">
+          </div>
+          <div class="field grow">
+            <label>Riduzione luminosità screensaver (%)</label>
+            <input type="number" id="setDimValue" min="0" max="99" value="25">
+          </div>
+          <div class="field grow">
+            <label>Rotazione sfondo screensaver (minuti)</label>
+            <input type="number" id="setImgRotation" min="1" max="1440" value="15">
+          </div>
+        </div>
+
+        <div class="field">
+          <label>URL Screensaver Web (se attivo)</label>
+          <input type="url" id="setWebScreensaverUrl" placeholder="https://...">
+        </div>
+
+        <div class="check-grid">
+          <label class="check-item"><input type="checkbox" id="chkClockSaver"> Screensaver Orologio</label>
+          <label class="check-item"><input type="checkbox" id="chkDimSaver"> Screensaver Dim (abbassa luce)</label>
+          <label class="check-item"><input type="checkbox" id="chkWallSaver"> Screensaver Sfondo (Wallpaper)</label>
+          <label class="check-item"><input type="checkbox" id="chkWebSaver"> Screensaver Pagina Web</label>
+          <label class="check-item"><input type="checkbox" id="chkUseBright"> Controllo luminosità di sistema</label>
+        </div>
+      </div>
+
+      <!-- TAB GENERAL & SETTINGS BUTTON -->
+      <div id="tabGeneral" class="tab-pane">
+        <div class="check-grid" style="margin-top:0;">
+          <label class="check-item"><input type="checkbox" id="chkStartOnBoot"> Avvia automaticamente al boot</label>
+          <label class="check-item"><input type="checkbox" id="chkHwAccel"> Accelerazione hardware WebView</label>
+          <label class="check-item"><input type="checkbox" id="chkShowActivity"> Mostra barra caricamento pagina</label>
+          <label class="check-item"><input type="checkbox" id="chkRefresh"> Pull-to-refresh abilitato</label>
+          <label class="check-item"><input type="checkbox" id="chkRefreshDisc"> Ricarica su riconnessione Wi-Fi</label>
+          <label class="check-item"><input type="checkbox" id="chkIgnoreSsl"> Ignora errori SSL</label>
+          <label class="check-item"><input type="checkbox" id="chkBtnTransparent"> Pulsante impostazioni trasparente</label>
+          <label class="check-item"><input type="checkbox" id="chkBtnDisabled"> Nascondi pulsante impostazioni</label>
+        </div>
+
+        <div class="row">
+          <div class="field" style="flex:0 1 200px;">
+            <label>Posizione pulsante impostazioni</label>
+            <select id="setBtnLocation">
+              <option value="0">In basso a destra</option>
+              <option value="1">In basso a sinistra</option>
+              <option value="2">In alto a destra</option>
+              <option value="3">In alto a sinistra</option>
+            </select>
+          </div>
+          <div class="field" style="flex:0 1 160px;">
+            <label>PIN Impostazioni (4 cifre)</label>
+            <input type="text" id="setSettingsCode" maxlength="4" pattern="[0-9]{4}" placeholder="1234">
+          </div>
+          <div class="field grow">
+            <label>User Agent personalizzato (opzionale)</label>
+            <input type="text" id="setUserAgent" placeholder="Lascia vuoto per default Android WebView">
+          </div>
+        </div>
       </div>
     </section>
   </div>
@@ -996,38 +1251,172 @@ async function loadState() {
   }
 }
 
+function switchSettingsTab(tabId, btn) {
+  document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  const target = document.getElementById(tabId);
+  if (target) target.classList.add('active');
+  if (btn) btn.classList.add('active');
+}
+
 async function loadSettings() {
   try {
     const res = await fetch('/api/settings');
     const st = await res.json();
+
+    // MQTT
+    document.getElementById('chkMqttEnabled').checked = !!st.mqttEnabled;
+    document.getElementById('chkMqttTls').checked = !!st.mqttTlsEnabled;
+    document.getElementById('chkMqttDiscovery').checked = !!st.mqttDiscovery;
+    document.getElementById('chkMqttLegacy').checked = !!st.mqttLegacyDiscoveryEntities;
+    document.getElementById('setMqttBroker').value = st.mqttBroker || '';
+    document.getElementById('setMqttPort').value = st.mqttServerPort || 1883;
+    document.getElementById('setMqttVersion').value = st.mqttVersion || '5.0';
+    document.getElementById('setMqttBaseTopic').value = st.mqttBaseTopic || '';
+    document.getElementById('setMqttClientId').value = st.mqttClientId || '';
+    document.getElementById('setMqttUser').value = st.mqttUsername || '';
+    document.getElementById('setMqttPass').value = st.mqttPassword || '';
+    document.getElementById('setMqttDiscoveryTopic').value = st.mqttDiscoveryTopic || 'homeassistant';
+    document.getElementById('setHaName').value = st.mqttDiscoveryDeviceName || '';
+
+    // HTTP & MJPEG
+    document.getElementById('chkHttpRest').checked = !!st.httpRestEnabled;
+    document.getElementById('chkHttpMjpeg').checked = !!st.httpMJPEGEnabled;
+    document.getElementById('setHttpPort').value = st.httpPort || 2971;
+    document.getElementById('setHttpMjpegMax').value = st.httpMJPEGMaxStreams || 1;
+    const mjpegLink = document.getElementById('linkMjpegStream');
+    mjpegLink.textContent = `${location.protocol}//${location.hostname}:${st.httpPort || 2971}/camera/stream`;
+    mjpegLink.href = `${location.protocol}//${location.hostname}:${st.httpPort || 2971}/camera/stream`;
+
+    // Camera / Motion / Face / QR
+    document.getElementById('chkCamEnabled').checked = !!st.cameraEnabled;
+    document.getElementById('chkCamQr').checked = !!st.cameraQRCodeEnabled;
+    const camSel = document.getElementById('setCamId');
+    if (Array.isArray(st.availableCameras) && st.availableCameras.length > 0) {
+      camSel.innerHTML = st.availableCameras
+        .map(c => `<option value="${c.id}">${escapeHtml(c.description || ('Camera ' + c.id))}</option>`)
+        .join('');
+    }
+    camSel.value = String(st.cameraId ?? 0);
+    document.getElementById('setCamFps').value = Math.round(st.cameraFPS || 15);
+    document.getElementById('setCamRotate').value = String(Math.round(st.cameraRotate || 0));
+    document.getElementById('chkMotionEnabled').checked = !!st.cameraMotionEnabled;
+    document.getElementById('chkMotionWake').checked = !!st.cameraMotionWake;
+    document.getElementById('chkMotionBright').checked = !!st.cameraMotionBright;
+    document.getElementById('setMotionReset').value = st.motionResetTime ?? 30;
+    document.getElementById('setMotionLeniency').value = st.cameraMotionLeniency ?? 20;
+    document.getElementById('setMotionMinLuma').value = st.cameraMotionMinLuma ?? 1000;
+    document.getElementById('chkFaceEnabled').checked = !!st.cameraFaceEnabled;
+    document.getElementById('chkFaceWake').checked = !!st.cameraFaceWake;
+    document.getElementById('chkFaceRot').checked = !!st.cameraFaceRotation;
+    document.getElementById('setFaceSize').value = st.cameraFaceSize ?? 0;
+
+    // Sensors
+    document.getElementById('chkSensorsEnabled').checked = !!st.sensorsEnabled;
+    document.getElementById('setSensorFreq').value = st.mqttSensorFrequency ?? 60;
+    const chips = ['<span class="badge">Batteria (%)</span>'];
+    if (Array.isArray(st.availableSensors)) {
+      st.availableSensors.forEach(s => {
+        chips.push(`<span class="badge">${escapeHtml(s.name || s.type)}${s.unit ? ' (' + escapeHtml(s.unit) + ')' : ''}</span>`);
+      });
+    }
+    document.getElementById('sensorChips').innerHTML = chips.join('');
+
+    // Screen & Screensaver
     document.getElementById('setInactivitySec').value = Math.round((st.inactivityTime || 30000) / 1000);
     document.getElementById('setDimValue').value = st.screenSaverDimValue ?? 25;
-    document.getElementById('setHaName').value = st.mqttDiscoveryDeviceName || '';
+    document.getElementById('setImgRotation').value = st.imageRotation ?? 15;
     document.getElementById('setWebScreensaverUrl').value = st.webScreenSaverUrl || '';
     document.getElementById('chkClockSaver').checked = !!st.hasClockScreenSaver;
     document.getElementById('chkDimSaver').checked = !!st.hasDimScreenSaver;
+    document.getElementById('chkWallSaver').checked = !!st.hasScreenSaverWallpaper;
     document.getElementById('chkWebSaver').checked = !!st.webScreenSaver;
     document.getElementById('chkUseBright').checked = !!st.useScreenBrightness;
+
+    // General & Settings Button
+    document.getElementById('chkStartOnBoot').checked = !!st.startOnBoot;
+    document.getElementById('chkHwAccel').checked = !!st.hardwareAccelerated;
+    document.getElementById('chkShowActivity').checked = !!st.appShowActivity;
     document.getElementById('chkRefresh').checked = !!st.browserRefresh;
     document.getElementById('chkRefreshDisc').checked = !!st.browserRefreshDisconnect;
     document.getElementById('chkIgnoreSsl').checked = !!st.ignoreSSLErrors;
+    document.getElementById('chkBtnTransparent').checked = !!st.settingsTransparent;
+    document.getElementById('chkBtnDisabled').checked = !!st.settingsDisabled;
+    document.getElementById('setBtnLocation').value = String(st.settingsLocation ?? 0);
+    document.getElementById('setSettingsCode').value = st.settingsCode || '1234';
+    document.getElementById('setUserAgent').value = st.browserUserAgent || '';
   } catch (e) {}
 }
 
 async function saveSettings() {
   const sec = Math.max(5, parseInt(document.getElementById('setInactivitySec').value, 10) || 60);
+  const newPort = parseInt(document.getElementById('setHttpPort').value, 10) || 2971;
   const payload = {
+    // MQTT
+    mqttEnabled: document.getElementById('chkMqttEnabled').checked,
+    mqttTlsEnabled: document.getElementById('chkMqttTls').checked,
+    mqttDiscovery: document.getElementById('chkMqttDiscovery').checked,
+    mqttLegacyDiscoveryEntities: document.getElementById('chkMqttLegacy').checked,
+    mqttBroker: document.getElementById('setMqttBroker').value.trim(),
+    mqttServerPort: parseInt(document.getElementById('setMqttPort').value, 10) || 1883,
+    mqttVersion: document.getElementById('setMqttVersion').value,
+    mqttBaseTopic: document.getElementById('setMqttBaseTopic').value.trim(),
+    mqttClientId: document.getElementById('setMqttClientId').value.trim(),
+    mqttUsername: document.getElementById('setMqttUser').value.trim(),
+    mqttPassword: document.getElementById('setMqttPass').value,
+    mqttDiscoveryTopic: document.getElementById('setMqttDiscoveryTopic').value.trim(),
+    mqttDiscoveryDeviceName: document.getElementById('setHaName').value.trim(),
+
+    // HTTP & MJPEG
+    httpPort: newPort,
+    httpRestEnabled: document.getElementById('chkHttpRest').checked,
+    httpMJPEGEnabled: document.getElementById('chkHttpMjpeg').checked,
+    httpMJPEGMaxStreams: parseInt(document.getElementById('setHttpMjpegMax').value, 10) || 1,
+
+    // Camera / Motion / Face / QR
+    cameraEnabled: document.getElementById('chkCamEnabled').checked,
+    cameraId: parseInt(document.getElementById('setCamId').value, 10) || 0,
+    cameraFPS: parseFloat(document.getElementById('setCamFps').value) || 15,
+    cameraRotate: parseFloat(document.getElementById('setCamRotate').value) || 0,
+    cameraMotionEnabled: document.getElementById('chkMotionEnabled').checked,
+    cameraMotionWake: document.getElementById('chkMotionWake').checked,
+    cameraMotionBright: document.getElementById('chkMotionBright').checked,
+    motionResetTime: parseInt(document.getElementById('setMotionReset').value, 10) || 30,
+    cameraMotionLeniency: parseInt(document.getElementById('setMotionLeniency').value, 10) || 20,
+    cameraMotionMinLuma: parseInt(document.getElementById('setMotionMinLuma').value, 10) || 1000,
+    cameraFaceEnabled: document.getElementById('chkFaceEnabled').checked,
+    cameraFaceWake: document.getElementById('chkFaceWake').checked,
+    cameraFaceRotation: document.getElementById('chkFaceRot').checked,
+    cameraFaceSize: parseInt(document.getElementById('setFaceSize').value, 10) || 0,
+    cameraQRCodeEnabled: document.getElementById('chkCamQr').checked,
+
+    // Sensors
+    sensorsEnabled: document.getElementById('chkSensorsEnabled').checked,
+    mqttSensorFrequency: parseInt(document.getElementById('setSensorFreq').value, 10) || 60,
+
+    // Screen & Screensaver
     inactivityTime: sec * 1000,
     screenSaverDimValue: Math.max(0, Math.min(99, parseInt(document.getElementById('setDimValue').value, 10) || 0)),
-    mqttDiscoveryDeviceName: document.getElementById('setHaName').value.trim(),
+    imageRotation: Math.max(1, parseInt(document.getElementById('setImgRotation').value, 10) || 15),
     webScreenSaverUrl: document.getElementById('setWebScreensaverUrl').value.trim(),
     hasClockScreenSaver: document.getElementById('chkClockSaver').checked,
     hasDimScreenSaver: document.getElementById('chkDimSaver').checked,
+    hasScreenSaverWallpaper: document.getElementById('chkWallSaver').checked,
     webScreenSaver: document.getElementById('chkWebSaver').checked,
     useScreenBrightness: document.getElementById('chkUseBright').checked,
+
+    // General & Settings Button
+    startOnBoot: document.getElementById('chkStartOnBoot').checked,
+    hardwareAccelerated: document.getElementById('chkHwAccel').checked,
+    appShowActivity: document.getElementById('chkShowActivity').checked,
     browserRefresh: document.getElementById('chkRefresh').checked,
     browserRefreshDisconnect: document.getElementById('chkRefreshDisc').checked,
-    ignoreSSLErrors: document.getElementById('chkIgnoreSsl').checked
+    ignoreSSLErrors: document.getElementById('chkIgnoreSsl').checked,
+    settingsTransparent: document.getElementById('chkBtnTransparent').checked,
+    settingsDisabled: document.getElementById('chkBtnDisabled').checked,
+    settingsLocation: parseInt(document.getElementById('setBtnLocation').value, 10) || 0,
+    settingsCode: document.getElementById('setSettingsCode').value.trim(),
+    browserUserAgent: document.getElementById('setUserAgent').value.trim()
   };
   try {
     const res = await fetch('/api/settings', {
@@ -1040,7 +1429,10 @@ async function saveSettings() {
       data.state.dashboards = dashboards;
       renderState(data.state);
     }
-    showToast(data.result ? 'Impostazioni salvate' : 'Errore salvataggio', !data.result);
+    showToast(data.result ? 'Impostazioni salvate e applicate' : 'Errore salvataggio', !data.result);
+    if (data.result && String(newPort) !== String(location.port || 2971)) {
+      showToast(`Porta cambiata a ${newPort}, ricarica su :${newPort}`);
+    }
   } catch (e) {
     showToast('Errore di rete', true);
   }

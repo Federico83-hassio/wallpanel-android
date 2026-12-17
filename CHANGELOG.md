@@ -4,6 +4,20 @@ Ogni build viene archiviata in `releases/` con nome `WallPanel-v<versionName>-<v
 
 ---
 
+## v0.16.0-mipad5 (`versionCode: 16001`) — 2026-12-17
+**APK:** `releases/WallPanel-v0.16.0-mipad5-16001.apk`
+
+### Novità
+- **Additional Settings completi nel Pannello Web HTTP e in `/api/settings`** (organizzati in 6 tab):
+  - **MQTT & Home Assistant**: abilita MQTT, broker, porta, versione (`5.0`/`3.1.1`), TLS, base topic, client ID, username, password, HA Discovery, discovery topic, nome dispositivo, entità legacy — con **riconnessione a caldo** immediata al salvataggio.
+  - **HTTP & MJPEG**: porta HTTP, REST API, streaming MJPEG, max stream e link diretto a `/camera/stream`.
+  - **Fotocamera / Movimento / Volto / QR**: selezione fotocamera rilevata, FPS, rotazione, rilevamento movimento (wake, bright, reset, leniency, min luma), volto (wake, dimensione, rotazione), QR code — con riavvio a caldo della fotocamera.
+  - **Sensori**: abilita sensori MQTT, frequenza invio e badge live dei sensori hardware rilevati sul dispositivo.
+  - **Schermo & Screensaver** + **Generale & Pulsante Impostazioni**: avvio al boot, accelerazione hardware, barra caricamento, user agent, rotazione immagini screensaver, PIN 4 cifre e posizione/trasparenza/visibilità pulsante impostazioni (applicata live).
+- Fix minore in `MQTTModule.kt`: corretta la pulizia di `mqtt3Service` durante il cambio versione MQTT `3.1.1 ↔ 5.0`.
+
+---
+
 ## v0.15.1-mipad5 (`versionCode: 15101`) — 2026-12-17
 **APK:** `releases/WallPanel-v0.15.1-mipad5-15101.apk`
 

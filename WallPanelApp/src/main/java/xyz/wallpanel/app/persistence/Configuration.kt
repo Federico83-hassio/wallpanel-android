@@ -94,9 +94,19 @@ constructor(private val context: Context, private val sharedPreferences: SharedP
             settingsUpdated()
         }
 
-    val appShowActivity: Boolean
+    var startOnBoot: Boolean
+        get() = getBoolPref(R.string.key_setting_android_startonboot,
+                R.string.default_setting_android_startonboot)
+        set(value) {
+            sharedPreferences.edit().putBoolean(context.getString(R.string.key_setting_android_startonboot), value).apply()
+        }
+
+    var appShowActivity: Boolean
         get() = getBoolPref(R.string.key_setting_app_showactivity,
                 R.string.default_setting_app_showactivity)
+        set(value) {
+            sharedPreferences.edit().putBoolean(context.getString(R.string.key_setting_app_showactivity), value).apply()
+        }
 
     var cameraEnabled: Boolean
         get() = getBoolPref(R.string.key_setting_camera_enabled, R.string.default_setting_camera_enabled)
@@ -122,17 +132,29 @@ constructor(private val context: Context, private val sharedPreferences: SharedP
             sharedPreferences.edit().putInt(PREF_CAMERA_MOTION_LATENCY, value).apply()
         }
 
-    val cameraMotionMinLuma: Int
-        get() = Integer.valueOf(getStringPref(R.string.key_setting_camera_motionminluma, R.string.default_setting_camera_motionminluma).trim().toInt())
+    var cameraMotionMinLuma: Int
+        get() = try {
+            getStringPref(R.string.key_setting_camera_motionminluma, R.string.default_setting_camera_motionminluma).trim().toInt()
+        } catch (_: Exception) {
+            1000
+        }
+        set(value) {
+            sharedPreferences.edit().putString(context.getString(R.string.key_setting_camera_motionminluma), value.toString()).apply()
+        }
 
-
-    val cameraMotionWake: Boolean
+    var cameraMotionWake: Boolean
         get() = getBoolPref(R.string.key_setting_camera_motionwake,
                 R.string.default_setting_camera_motionwake)
+        set(value) {
+            sharedPreferences.edit().putBoolean(context.getString(R.string.key_setting_camera_motionwake), value).apply()
+        }
 
-    val cameraMotionBright: Boolean
+    var cameraMotionBright: Boolean
         get() = getBoolPref(R.string.key_setting_camera_motionbright,
                 R.string.default_setting_camera_motionbright)
+        set(value) {
+            sharedPreferences.edit().putBoolean(context.getString(R.string.key_setting_camera_motionbright), value).apply()
+        }
 
     var cameraFaceEnabled: Boolean
         get() = getBoolPref(R.string.key_setting_camera_faceenabled,
@@ -141,9 +163,12 @@ constructor(private val context: Context, private val sharedPreferences: SharedP
             sharedPreferences.edit().putBoolean(context.getString(R.string.key_setting_camera_faceenabled), value).apply()
         }
 
-    val cameraFaceWake: Boolean
+    var cameraFaceWake: Boolean
         get() = getBoolPref(R.string.key_setting_camera_facewake,
                 R.string.default_setting_camera_facewake)
+        set(value) {
+            sharedPreferences.edit().putBoolean(context.getString(R.string.key_setting_camera_facewake), value).apply()
+        }
 
     var cameraFaceSize: Int
         get() = sharedPreferences.getInt(PREF_CAMERA_FACE_SIZE, 0)
@@ -151,9 +176,12 @@ constructor(private val context: Context, private val sharedPreferences: SharedP
             sharedPreferences.edit().putInt(PREF_CAMERA_FACE_SIZE, value).apply()
         }
 
-    val cameraFaceRotation: Boolean
+    var cameraFaceRotation: Boolean
         get() = getBoolPref(R.string.key_setting_camera_facerotation,
                 R.string.default_setting_camera_facerotation)
+        set(value) {
+            sharedPreferences.edit().putBoolean(context.getString(R.string.key_setting_camera_facerotation), value).apply()
+        }
 
     var cameraQRCodeEnabled: Boolean
         get() = getBoolPref(R.string.key_setting_camera_qrcodeenabled,
@@ -162,38 +190,63 @@ constructor(private val context: Context, private val sharedPreferences: SharedP
             sharedPreferences.edit().putBoolean(context.getString(R.string.key_setting_camera_qrcodeenabled), value).apply()
         }
 
-    val motionResetTime: Int
-        get() = getStringPref(R.string.key_setting_motion_clear,
-                R.string.default_motion_clear).trim().toInt()
+    var motionResetTime: Int
+        get() = try {
+            getStringPref(R.string.key_setting_motion_clear, R.string.default_motion_clear).trim().toInt()
+        } catch (_: Exception) {
+            30
+        }
+        set(value) {
+            sharedPreferences.edit().putString(context.getString(R.string.key_setting_motion_clear), value.toString()).apply()
+        }
 
     val httpEnabled: Boolean
         get() = httpRestEnabled || httpMJPEGEnabled
 
-    val httpPort: Int
+    var httpPort: Int
         get() =
             try {
                 getStringPref(R.string.key_setting_http_port, R.string.default_setting_http_port).trim().toInt()
             } catch (e: NumberFormatException) {
                 context.getString(R.string.default_setting_http_port).toInt()
             }
+        set(value) {
+            sharedPreferences.edit().putString(context.getString(R.string.key_setting_http_port), value.toString()).apply()
+        }
 
-    val httpRestEnabled: Boolean
+    var httpRestEnabled: Boolean
         get() = getBoolPref(R.string.key_setting_http_restenabled,
                 R.string.default_setting_http_restenabled)
+        set(value) {
+            sharedPreferences.edit().putBoolean(context.getString(R.string.key_setting_http_restenabled), value).apply()
+        }
 
-    val httpMJPEGEnabled: Boolean
+    var httpMJPEGEnabled: Boolean
         get() = getBoolPref(R.string.key_setting_http_mjpegenabled,
                 R.string.default_setting_http_mjpegenabled)
+        set(value) {
+            sharedPreferences.edit().putBoolean(context.getString(R.string.key_setting_http_mjpegenabled), value).apply()
+        }
 
     fun setHttpMJPEGEnabled(value: Boolean?) {
         sharedPreferences.edit().putBoolean(context.getString(R.string.key_setting_http_mjpegenabled), value!!).apply()
     }
 
-    val httpMJPEGMaxStreams: Int
-        get() = getStringPref(R.string.key_setting_http_mjpegmaxstreams, R.string.default_setting_http_mjpegmaxstreams).trim().toInt()
+    var httpMJPEGMaxStreams: Int
+        get() = try {
+            getStringPref(R.string.key_setting_http_mjpegmaxstreams, R.string.default_setting_http_mjpegmaxstreams).trim().toInt()
+        } catch (_: Exception) {
+            1
+        }
+        set(value) {
+            sharedPreferences.edit().putString(context.getString(R.string.key_setting_http_mjpegmaxstreams), value.toString()).apply()
+        }
 
-    val mqttEnabled: Boolean
+    var mqttEnabled: Boolean
         get() = getBoolPref(R.string.key_setting_mqtt_enabled, R.string.default_setting_mqtt_enabled)
+        set(value) {
+            sharedPreferences.edit().putBoolean(context.getString(R.string.key_setting_mqtt_enabled), value).apply()
+        }
 
     var mqttVersion: String
         get() = getStringPref(R.string.key_setting_mqtt_version, R.string.default_setting_mqtt_version)
@@ -211,16 +264,29 @@ constructor(private val context: Context, private val sharedPreferences: SharedP
         set(value) =
             sharedPreferences.edit().putString(context.getString(R.string.key_setting_mqtt_servername), value).apply()
 
-    val mqttServerPort: Int
-        get() = getStringPref(R.string.key_setting_mqtt_serverport, R.string.default_setting_mqtt_serverport).trim().toInt()
+    var mqttServerPort: Int
+        get() = try {
+            getStringPref(R.string.key_setting_mqtt_serverport, R.string.default_setting_mqtt_serverport).trim().toInt()
+        } catch (_: Exception) {
+            1883
+        }
+        set(value) {
+            sharedPreferences.edit().putString(context.getString(R.string.key_setting_mqtt_serverport), value.toString()).apply()
+        }
 
-    val mqttBaseTopic: String
+    var mqttBaseTopic: String
         get() = getStringPref(R.string.key_setting_mqtt_basetopic,
                 R.string.default_setting_mqtt_basetopic)
+        set(value) {
+            sharedPreferences.edit().putString(context.getString(R.string.key_setting_mqtt_basetopic), value).apply()
+        }
 
-    val mqttClientId: String
+    var mqttClientId: String
         get() = getStringPref(R.string.key_setting_mqtt_clientid,
                 R.string.default_setting_mqtt_clientid)
+        set(value) {
+            sharedPreferences.edit().putString(context.getString(R.string.key_setting_mqtt_clientid), value).apply()
+        }
 
     var mqttUsername: String
         get() = getStringPref(R.string.key_setting_mqtt_username,
@@ -234,15 +300,27 @@ constructor(private val context: Context, private val sharedPreferences: SharedP
         set(value) =
             sharedPreferences.edit().putString(context.getString(R.string.key_setting_mqtt_password), value).apply()
 
-    val mqttSensorFrequency: Int
-        get() = getStringPref(R.string.key_setting_mqtt_sensorfrequency,
-                R.string.default_setting_mqtt_sensorfrequency).trim().toInt()
+    var mqttSensorFrequency: Int
+        get() = try {
+            getStringPref(R.string.key_setting_mqtt_sensorfrequency, R.string.default_setting_mqtt_sensorfrequency).trim().toInt()
+        } catch (_: Exception) {
+            60
+        }
+        set(value) {
+            sharedPreferences.edit().putString(context.getString(R.string.key_setting_mqtt_sensorfrequency), value.toString()).apply()
+        }
 
-    val mqttDiscovery: Boolean
+    var mqttDiscovery: Boolean
         get() = getBoolPref(R.string.key_setting_mqtt_discovery, R.string.default_setting_mqtt_home_assistant_discovery)
+        set(value) {
+            sharedPreferences.edit().putBoolean(context.getString(R.string.key_setting_mqtt_discovery), value).apply()
+        }
 
-    val mqttDiscoveryTopic: String
+    var mqttDiscoveryTopic: String
         get() = getStringPref(R.string.key_setting_mqtt_discovery_topic, R.string.default_setting_mqtt_discovery_topic)
+        set(value) {
+            sharedPreferences.edit().putString(context.getString(R.string.key_setting_mqtt_discovery_topic), value).apply()
+        }
 
     var mqttDiscoveryDeviceName: String
         get() = getStringPref(R.string.key_setting_mqtt_discovery_name, R.string.default_setting_mqtt_home_assistant_name)
@@ -250,16 +328,25 @@ constructor(private val context: Context, private val sharedPreferences: SharedP
             sharedPreferences.edit().putString(context.getString(R.string.key_setting_mqtt_discovery_name), value).apply()
         }
 
-    val mqttLegacyDiscoveryEntities: Boolean
+    var mqttLegacyDiscoveryEntities: Boolean
         get() = getBoolPref(R.string.key_setting_mqtt_discovery_legacy_entities, R.string.default_setting_mqtt_discovery_legacy_entities)
+        set(value) {
+            sharedPreferences.edit().putBoolean(context.getString(R.string.key_setting_mqtt_discovery_legacy_entities), value).apply()
+        }
 
-    val sensorsEnabled: Boolean
+    var sensorsEnabled: Boolean
         get() = getBoolPref(R.string.key_setting_sensors_enabled,
                 R.string.default_setting_sensors_value)
+        set(value) {
+            sharedPreferences.edit().putBoolean(context.getString(R.string.key_setting_sensors_enabled), value).apply()
+        }
 
-    val hardwareAccelerated: Boolean
+    var hardwareAccelerated: Boolean
         get() = getBoolPref(R.string.key_hadware_accelerated_enabled,
                 R.string.default_hardware_accelerated_value)
+        set(value) {
+            sharedPreferences.edit().putBoolean(context.getString(R.string.key_hadware_accelerated_enabled), value).apply()
+        }
 
     var browserUserAgent: String
         get() = getStringPref(R.string.key_setting_browser_user_agent,
@@ -281,11 +368,14 @@ constructor(private val context: Context, private val sharedPreferences: SharedP
             sharedPreferences.edit().putBoolean(context.getString(R.string.key_pref_browser_refresh), value).apply()
         }
 
-    val cameraFPS: Float
+    var cameraFPS: Float
         get() = try {
             getStringPref(R.string.key_setting_camera_fps, R.string.default_camera_fps).trim().toFloat()
         } catch (e: Exception) {
             15.0F
+        }
+        set(value) {
+            sharedPreferences.edit().putString(context.getString(R.string.key_setting_camera_fps), value.toString()).apply()
         }
 
     var testZoomLevel: Float

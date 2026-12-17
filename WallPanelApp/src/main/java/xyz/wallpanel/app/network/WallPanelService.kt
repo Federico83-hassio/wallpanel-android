@@ -65,10 +65,12 @@ import xyz.wallpanel.app.ui.activities.BaseBrowserActivity.Companion.BROADCAST_A
 import xyz.wallpanel.app.ui.activities.BaseBrowserActivity.Companion.BROADCAST_ACTION_NOTIFY_WAKE
 import xyz.wallpanel.app.ui.activities.BaseBrowserActivity.Companion.BROADCAST_ACTION_OPEN_SETTINGS
 import xyz.wallpanel.app.ui.activities.BaseBrowserActivity.Companion.BROADCAST_ACTION_PREVENT_SLEEP
+import xyz.wallpanel.app.ui.activities.BaseBrowserActivity.Companion.BROADCAST_ACTION_REFRESH_UI
 import xyz.wallpanel.app.ui.activities.BaseBrowserActivity.Companion.BROADCAST_ACTION_RELOAD_PAGE
 import xyz.wallpanel.app.ui.activities.BaseBrowserActivity.Companion.BROADCAST_ACTION_SCREENSAVER_OFF
 import xyz.wallpanel.app.ui.activities.BaseBrowserActivity.Companion.BROADCAST_ACTION_SCREENSAVER_ON
 import xyz.wallpanel.app.ui.activities.BaseBrowserActivity.Companion.BROADCAST_ACTION_ZOOM
+import xyz.wallpanel.app.utils.CameraUtils
 import xyz.wallpanel.app.utils.MqttUtils
 import xyz.wallpanel.app.utils.MqttUtils.Companion.COMMAND_ALERT
 import xyz.wallpanel.app.utils.MqttUtils.Companion.COMMAND_AUDIO
@@ -415,12 +417,45 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
             return state
         }
 
+    private fun getAvailableSensorsJson(): JSONArray {
+        val arr = JSONArray()
+        try {
+            for (s in sensorReader.getSensors()) {
+                arr.put(JSONObject().apply {
+                    put("type", s.sensorType.orEmpty())
+                    put("name", s.displayName.orEmpty())
+                    put("unit", s.unit.orEmpty())
+                })
+            }
+        } catch (_: Exception) {
+        }
+        return arr
+    }
+
+    private fun getAvailableCamerasJson(): JSONArray {
+        val arr = JSONArray()
+        try {
+            if (ContextCompat.checkSelfPermission(this, android.Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                for (c in CameraUtils.getCameraList(this)) {
+                    arr.put(JSONObject().apply {
+                        put("id", c.cameraId)
+                        put("description", c.description)
+                    })
+                }
+            }
+        } catch (_: Exception) {
+        }
+        return arr
+    }
+
     private fun getSettingsJson(): JSONObject {
         return JSONObject().apply {
+            // General & Display
             put("appLaunchUrl", configuration.appLaunchUrl)
             put("browserUserAgent", configuration.browserUserAgent)
             put("inactivityTime", configuration.inactivityTime)
             put("screenSaverDimValue", configuration.screenSaverDimValue)
+            put("imageRotation", configuration.imageRotation)
             put("fullScreen", configuration.fullScreen)
             put("useDarkTheme", configuration.useDarkTheme)
             put("appPreventSleep", configuration.appPreventSleep)
@@ -434,20 +469,74 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
             put("webScreenSaverUrl", configuration.webScreenSaverUrl)
             put("ignoreSSLErrors", configuration.ignoreSSLErrors)
             put("testZoomLevel", configuration.testZoomLevel.toDouble())
+            put("startOnBoot", configuration.startOnBoot)
+            put("appShowActivity", configuration.appShowActivity)
+            put("hardwareAccelerated", configuration.hardwareAccelerated)
+            put("settingsCode", configuration.settingsCode)
+            put("settingsDisabled", configuration.settingsDisabled)
+            put("settingsTransparent", configuration.settingsTransparent)
+            put("settingsLocation", configuration.settingsLocation)
+
+            // Additional Settings: MQTT
+            put("mqttEnabled", configuration.mqttEnabled)
+            put("mqttBroker", configuration.mqttBroker)
+            put("mqttServerPort", configuration.mqttServerPort)
+            put("mqttVersion", configuration.mqttVersion)
+            put("mqttTlsEnabled", configuration.mqttTlsEnabled)
+            put("mqttBaseTopic", configuration.mqttBaseTopic)
+            put("mqttClientId", configuration.mqttClientId)
+            put("mqttUsername", configuration.mqttUsername)
+            put("mqttPassword", configuration.mqttPassword)
+            put("mqttDiscovery", configuration.mqttDiscovery)
+            put("mqttDiscoveryTopic", configuration.mqttDiscoveryTopic)
             put("mqttDiscoveryDeviceName", configuration.mqttDiscoveryDeviceName)
-            put("cameraEnabled", configuration.cameraEnabled)
+            put("mqttLegacyDiscoveryEntities", configuration.mqttLegacyDiscoveryEntities)
+
+            // Additional Settings: HTTP & MJPEG
             put("httpPort", configuration.httpPort)
+            put("httpRestEnabled", configuration.httpRestEnabled)
+            put("httpMJPEGEnabled", configuration.httpMJPEGEnabled)
+            put("httpMJPEGMaxStreams", configuration.httpMJPEGMaxStreams)
+
+            // Additional Settings: Camera, Motion, Face, QR
+            put("cameraEnabled", configuration.cameraEnabled)
+            put("cameraId", configuration.cameraId)
+            put("cameraFPS", configuration.cameraFPS.toDouble())
+            put("cameraRotate", configuration.cameraRotate.toDouble())
+            put("cameraMotionEnabled", configuration.cameraMotionEnabled)
+            put("cameraMotionWake", configuration.cameraMotionWake)
+            put("cameraMotionBright", configuration.cameraMotionBright)
+            put("cameraMotionLeniency", configuration.cameraMotionLeniency)
+            put("cameraMotionMinLuma", configuration.cameraMotionMinLuma)
+            put("motionResetTime", configuration.motionResetTime)
+            put("cameraFaceEnabled", configuration.cameraFaceEnabled)
+            put("cameraFaceWake", configuration.cameraFaceWake)
+            put("cameraFaceSize", configuration.cameraFaceSize)
+            put("cameraFaceRotation", configuration.cameraFaceRotation)
+            put("cameraQRCodeEnabled", configuration.cameraQRCodeEnabled)
+            put("availableCameras", getAvailableCamerasJson())
+
+            // Additional Settings: Sensors
+            put("sensorsEnabled", configuration.sensorsEnabled)
+            put("mqttSensorFrequency", configuration.mqttSensorFrequency)
+            put("availableSensors", getAvailableSensorsJson())
+
             put("dashboards", getDashboardsJsonArray())
         }
     }
 
     private fun applySettingsJson(body: JSONObject): Boolean {
         return try {
+            var mqttChanged = false
+            var cameraChanged = false
+            var sensorsChanged = false
+            var httpChanged = false
+            var uiChanged = false
+
+            // General & Display
             if (body.has("appLaunchUrl")) {
                 val url = body.optString("appLaunchUrl", "").trim()
-                if (url.isNotEmpty()) {
-                    configuration.appLaunchUrl = url
-                }
+                if (url.isNotEmpty()) configuration.appLaunchUrl = url
             }
             if (body.has("browserUserAgent")) {
                 configuration.browserUserAgent = body.optString("browserUserAgent", "")
@@ -457,8 +546,10 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
                 if (ms >= 5000L) configuration.inactivityTime = ms
             }
             if (body.has("screenSaverDimValue")) {
-                val dim = body.optInt("screenSaverDimValue", configuration.screenSaverDimValue).coerceIn(0, 99)
-                configuration.screenSaverDimValue = dim
+                configuration.screenSaverDimValue = body.optInt("screenSaverDimValue", configuration.screenSaverDimValue).coerceIn(0, 99)
+            }
+            if (body.has("imageRotation")) {
+                configuration.imageRotation = body.optInt("imageRotation", configuration.imageRotation).coerceIn(1, 1440)
             }
             if (body.has("fullScreen")) {
                 setFullscreen(body.getBoolean("fullScreen"))
@@ -474,6 +565,7 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
             }
             if (body.has("browserRefresh")) {
                 configuration.browserRefresh = body.getBoolean("browserRefresh")
+                uiChanged = true
             }
             if (body.has("browserRefreshDisconnect")) {
                 configuration.browserRefreshDisconnect = body.getBoolean("browserRefreshDisconnect")
@@ -500,18 +592,257 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
                 val z = body.optDouble("testZoomLevel", configuration.testZoomLevel.toDouble()).toFloat()
                 if (z in 0.5f..3.0f) setZoom(z)
             }
-            if (body.has("mqttDiscoveryDeviceName")) {
-                val name = body.optString("mqttDiscoveryDeviceName", "").trim()
-                if (name.isNotEmpty()) {
-                    configuration.mqttDiscoveryDeviceName = name
-                    if (configuration.mqttDiscovery) publishDiscovery()
+            if (body.has("startOnBoot")) {
+                configuration.startOnBoot = body.getBoolean("startOnBoot")
+            }
+            if (body.has("appShowActivity")) {
+                configuration.appShowActivity = body.getBoolean("appShowActivity")
+                uiChanged = true
+            }
+            if (body.has("hardwareAccelerated")) {
+                configuration.hardwareAccelerated = body.getBoolean("hardwareAccelerated")
+            }
+            if (body.has("settingsCode")) {
+                val code = body.optString("settingsCode", "").trim()
+                if (code.length == 4 && code.all { it.isDigit() }) {
+                    configuration.settingsCode = code
+                    configuration.isFirstTime = false
                 }
             }
-            publishApplicationState(force = true)
+            if (body.has("settingsDisabled")) {
+                configuration.settingsDisabled = body.getBoolean("settingsDisabled")
+                uiChanged = true
+            }
+            if (body.has("settingsTransparent")) {
+                configuration.settingsTransparent = body.getBoolean("settingsTransparent")
+                uiChanged = true
+            }
+            if (body.has("settingsLocation")) {
+                configuration.settingsLocation = body.optInt("settingsLocation", 0).coerceIn(0, 3)
+                uiChanged = true
+            }
+
+            // Additional Settings: MQTT
+            if (body.has("mqttEnabled")) {
+                configuration.mqttEnabled = body.getBoolean("mqttEnabled")
+                mqttChanged = true
+            }
+            if (body.has("mqttBroker")) {
+                val v = body.optString("mqttBroker", "").trim()
+                if (v.isNotEmpty()) {
+                    configuration.mqttBroker = v
+                    mqttChanged = true
+                }
+            }
+            if (body.has("mqttServerPort")) {
+                val p = body.optInt("mqttServerPort", configuration.mqttServerPort)
+                if (p in 1..65535) {
+                    configuration.mqttServerPort = p
+                    mqttChanged = true
+                }
+            }
+            if (body.has("mqttVersion")) {
+                val v = body.optString("mqttVersion", "5.0").trim()
+                if (v == "5.0" || v == "3.1.1") {
+                    configuration.mqttVersion = v
+                    mqttChanged = true
+                }
+            }
+            if (body.has("mqttTlsEnabled")) {
+                configuration.mqttTlsEnabled = body.getBoolean("mqttTlsEnabled")
+                mqttChanged = true
+            }
+            if (body.has("mqttBaseTopic")) {
+                val raw = body.optString("mqttBaseTopic", "").trim()
+                if (raw.isNotEmpty()) {
+                    configuration.mqttBaseTopic = if (raw.endsWith("/")) raw else "$raw/"
+                    mqttChanged = true
+                }
+            }
+            if (body.has("mqttClientId")) {
+                val v = body.optString("mqttClientId", "").trim()
+                if (v.isNotEmpty()) {
+                    configuration.mqttClientId = v
+                    mqttChanged = true
+                }
+            }
+            if (body.has("mqttUsername")) {
+                configuration.mqttUsername = body.optString("mqttUsername", "")
+                mqttChanged = true
+            }
+            if (body.has("mqttPassword")) {
+                configuration.mqttPassword = body.optString("mqttPassword", "")
+                mqttChanged = true
+            }
+            if (body.has("mqttDiscovery")) {
+                configuration.mqttDiscovery = body.getBoolean("mqttDiscovery")
+                mqttChanged = true
+            }
+            if (body.has("mqttDiscoveryTopic")) {
+                val v = body.optString("mqttDiscoveryTopic", "").trim()
+                if (v.isNotEmpty()) {
+                    configuration.mqttDiscoveryTopic = v
+                    mqttChanged = true
+                }
+            }
+            if (body.has("mqttDiscoveryDeviceName")) {
+                val v = body.optString("mqttDiscoveryDeviceName", "").trim()
+                if (v.isNotEmpty()) {
+                    configuration.mqttDiscoveryDeviceName = v
+                    mqttChanged = true
+                }
+            }
+            if (body.has("mqttLegacyDiscoveryEntities")) {
+                configuration.mqttLegacyDiscoveryEntities = body.getBoolean("mqttLegacyDiscoveryEntities")
+                mqttChanged = true
+            }
+
+            // Additional Settings: HTTP & MJPEG
+            val oldPort = configuration.httpPort
+            if (body.has("httpPort")) {
+                val p = body.optInt("httpPort", oldPort)
+                if (p in 1024..65535 && p != oldPort) {
+                    configuration.httpPort = p
+                    httpChanged = true
+                }
+            }
+            if (body.has("httpRestEnabled")) {
+                configuration.httpRestEnabled = body.getBoolean("httpRestEnabled")
+            }
+            if (body.has("httpMJPEGEnabled")) {
+                val enabled = body.getBoolean("httpMJPEGEnabled")
+                if (enabled != configuration.httpMJPEGEnabled) {
+                    configuration.httpMJPEGEnabled = enabled
+                    cameraChanged = true
+                }
+            }
+            if (body.has("httpMJPEGMaxStreams")) {
+                configuration.httpMJPEGMaxStreams = body.optInt("httpMJPEGMaxStreams", 1).coerceIn(1, 10)
+            }
+
+            // Additional Settings: Camera, Motion, Face, QR
+            if (body.has("cameraEnabled")) {
+                configuration.cameraEnabled = body.getBoolean("cameraEnabled")
+                cameraChanged = true
+            }
+            if (body.has("cameraId")) {
+                configuration.cameraId = body.optInt("cameraId", 0).coerceAtLeast(0)
+                cameraChanged = true
+            }
+            if (body.has("cameraFPS")) {
+                configuration.cameraFPS = body.optDouble("cameraFPS", 15.0).toFloat().coerceIn(1f, 30f)
+                cameraChanged = true
+            }
+            if (body.has("cameraRotate")) {
+                configuration.cameraRotate = body.optDouble("cameraRotate", 0.0).toFloat()
+                cameraChanged = true
+            }
+            if (body.has("cameraMotionEnabled")) {
+                configuration.cameraMotionEnabled = body.getBoolean("cameraMotionEnabled")
+                cameraChanged = true
+            }
+            if (body.has("cameraMotionWake")) {
+                configuration.cameraMotionWake = body.getBoolean("cameraMotionWake")
+            }
+            if (body.has("cameraMotionBright")) {
+                configuration.cameraMotionBright = body.getBoolean("cameraMotionBright")
+            }
+            if (body.has("cameraMotionLeniency")) {
+                configuration.cameraMotionLeniency = body.optInt("cameraMotionLeniency", 20).coerceIn(1, 100)
+                cameraChanged = true
+            }
+            if (body.has("cameraMotionMinLuma")) {
+                configuration.cameraMotionMinLuma = body.optInt("cameraMotionMinLuma", 1000).coerceIn(0, 10000)
+                cameraChanged = true
+            }
+            if (body.has("motionResetTime")) {
+                configuration.motionResetTime = body.optInt("motionResetTime", 30).coerceIn(1, 3600)
+            }
+            if (body.has("cameraFaceEnabled")) {
+                configuration.cameraFaceEnabled = body.getBoolean("cameraFaceEnabled")
+                cameraChanged = true
+            }
+            if (body.has("cameraFaceWake")) {
+                configuration.cameraFaceWake = body.getBoolean("cameraFaceWake")
+            }
+            if (body.has("cameraFaceSize")) {
+                configuration.cameraFaceSize = body.optInt("cameraFaceSize", 0).coerceIn(0, 100)
+            }
+            if (body.has("cameraFaceRotation")) {
+                configuration.cameraFaceRotation = body.getBoolean("cameraFaceRotation")
+            }
+            if (body.has("cameraQRCodeEnabled")) {
+                configuration.cameraQRCodeEnabled = body.getBoolean("cameraQRCodeEnabled")
+                cameraChanged = true
+            }
+
+            // Additional Settings: Sensors
+            if (body.has("sensorsEnabled")) {
+                configuration.sensorsEnabled = body.getBoolean("sensorsEnabled")
+                sensorsChanged = true
+            }
+            if (body.has("mqttSensorFrequency")) {
+                configuration.mqttSensorFrequency = body.optInt("mqttSensorFrequency", 60).coerceIn(5, 86400)
+                sensorsChanged = true
+            }
+
+            // Apply live hot-reloads on the Main thread
+            Handler(Looper.getMainLooper()).post {
+                if (uiChanged) {
+                    LocalBroadcastManager.getInstance(applicationContext)
+                        .sendBroadcast(Intent(BROADCAST_ACTION_REFRESH_UI))
+                }
+                if (mqttChanged) {
+                    reconnectMqttLive()
+                }
+                if (sensorsChanged) {
+                    sensorReader.stopReadings()
+                    startSensors()
+                    if (configuration.mqttDiscovery && mqttConnected) publishDiscovery()
+                }
+                if (cameraChanged) {
+                    cameraReader?.stopCamera()
+                    stopMJPEG()
+                    if (configuration.cameraEnabled) {
+                        configureCamera()
+                        if (configuration.httpMJPEGEnabled) {
+                            startHttp()
+                        }
+                    }
+                    if (configuration.mqttDiscovery && mqttConnected) publishDiscovery()
+                }
+                if (httpChanged) {
+                    // Delay slightly so current HTTP response finishes cleanly before rebinding port
+                    Handler(Looper.getMainLooper()).postDelayed({
+                        stopHttp()
+                        startHttp()
+                    }, 400L)
+                }
+                publishApplicationState(force = true)
+            }
             true
         } catch (e: Exception) {
             Timber.e(e, "Failed to apply settings JSON")
             false
+        }
+    }
+
+    private fun reconnectMqttLive() {
+        reconnectHandler.removeCallbacksAndMessages(null)
+        mqttConnecting = false
+        mqttModule?.let {
+            try {
+                lifecycle.removeObserver(it)
+                it.pause()
+            } catch (_: Exception) {
+            }
+            mqttModule = null
+        }
+        mqttConnected = false
+        if (mqttOptions.isValid) {
+            mqttModule = MQTTModule(applicationContext, mqttOptions, this@WallPanelService)
+            lifecycle.addObserver(mqttModule!!)
+            mqttModule?.restart()
         }
     }
 

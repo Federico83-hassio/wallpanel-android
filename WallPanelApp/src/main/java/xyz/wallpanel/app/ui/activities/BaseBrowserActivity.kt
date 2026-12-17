@@ -178,6 +178,8 @@ abstract class BaseBrowserActivity : DaggerAppCompatActivity() {
             } else if (BROADCAST_ACTION_CLEAR_NOTIFY == intent.action && !isFinishing) {
                 val id = intent.getStringExtra(BROADCAST_ACTION_CLEAR_NOTIFY)
                 clearPopupNotification(id)
+            } else if (BROADCAST_ACTION_REFRESH_UI == intent.action && !isFinishing) {
+                refreshUiSettings()
             } else if (BROADCAST_ACTION_RELOAD_PAGE == intent.action && !isFinishing) {
                 hideScreenSaver()
             } else if (BROADCAST_SERVICE_STARTED == intent.action && !isFinishing) {
@@ -242,6 +244,7 @@ abstract class BaseBrowserActivity : DaggerAppCompatActivity() {
         filter.addAction(BROADCAST_ACTION_BRIGHTNESS_WINDOW)
         filter.addAction(BROADCAST_ACTION_NOTIFY)
         filter.addAction(BROADCAST_ACTION_CLEAR_NOTIFY)
+        filter.addAction(BROADCAST_ACTION_REFRESH_UI)
         filter.addAction(BROADCAST_SERVICE_STARTED)
         val bm = LocalBroadcastManager.getInstance(this)
         bm.registerReceiver(mBroadcastReceiver, filter)
@@ -489,6 +492,7 @@ abstract class BaseBrowserActivity : DaggerAppCompatActivity() {
     protected abstract fun goForward()
     protected abstract fun showPopupNotification(jsonPayload: String)
     protected abstract fun clearPopupNotification(id: String?)
+    protected abstract fun refreshUiSettings()
     protected abstract fun complete()
     protected abstract fun openSettings()
 
@@ -510,6 +514,7 @@ abstract class BaseBrowserActivity : DaggerAppCompatActivity() {
         const val BROADCAST_ACTION_NOTIFY = "BROADCAST_ACTION_NOTIFY"
         const val BROADCAST_ACTION_NOTIFY_WAKE = "BROADCAST_ACTION_NOTIFY_WAKE"
         const val BROADCAST_ACTION_CLEAR_NOTIFY = "BROADCAST_ACTION_CLEAR_NOTIFY"
+        const val BROADCAST_ACTION_REFRESH_UI = "BROADCAST_ACTION_REFRESH_UI"
         const val REQUEST_CODE_PERMISSION_AUDIO = 12
         const val REQUEST_CODE_PERMISSION_CAMERA = 13
     }

@@ -297,6 +297,16 @@ class BrowserActivityNative : BaseBrowserActivity(), WebClientCallback {
         }
     }
 
+    override fun refreshUiSettings() {
+        displayProgress = configuration.appShowActivity
+        setupSettingsButton()
+        if (configuration.browserRefresh) {
+            binding.swipeContainer.isEnabled = true
+        } else {
+            binding.swipeContainer.isEnabled = false
+        }
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     // TODO handle deprecated web settings
     override fun configureWebSettings(userAgent: String) {
