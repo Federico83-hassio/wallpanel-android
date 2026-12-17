@@ -443,7 +443,10 @@
       <h2>Comunicazione &amp; Azioni rapide</h2>
 
       <div class="field">
-        <label>Sintesi vocale (TTS)</label>
+        <label style="display:flex; justify-content:space-between; align-items:center;">
+          <span>Sintesi vocale (TTS)</span>
+          <span id="lblTtsStatus" style="font-size:0.75rem; color:var(--muted);">TTS: --</span>
+        </label>
         <div class="row">
           <input type="text" id="inputSpeak" class="grow" placeholder="Es. È suonato il campanello">
           <button class="primary" onclick="sendTextCmd('speak', 'inputSpeak')">Parla</button>
@@ -721,6 +724,12 @@ function renderState(s) {
   setToggle('tglFullscreen', s.fullscreen);
   setToggle('tglDarkTheme', s.darkTheme);
   setToggle('tglCamera', s.camera);
+
+  if (typeof s.ttsStatus === 'string') {
+    const el = document.getElementById('lblTtsStatus');
+    el.textContent = 'TTS: ' + s.ttsStatus;
+    el.style.color = s.ttsReady ? 'var(--ok)' : 'var(--warn)';
+  }
 
   if (Array.isArray(s.dashboards)) {
     dashboards = s.dashboards;

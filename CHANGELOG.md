@@ -4,6 +4,17 @@ Ogni build viene archiviata in `releases/` con nome `WallPanel-v<versionName>-<v
 
 ---
 
+## v0.15.1-mipad5 (`versionCode: 15101`) — 2026-12-17
+**APK:** `releases/WallPanel-v0.15.1-mipad5-15101.apk`
+
+### Fix
+- **Text-to-Speech (TTS) su Android 11–15 / HyperOS**:
+  - Aggiunto `<queries>` in `AndroidManifest.xml` per `android.intent.action.TTS_SERVICE` (obbligatorio con `targetSdk >= 30` per collegarsi al motore vocale di sistema) e per `ACTION_MAIN`/`CATEGORY_LAUNCHER` (necessario per `launchApp`).
+  - Riscritto `TextToSpeechModule.kt` sul Main Looper con coda messaggi in attesa di init, `AudioAttributes` su `STREAM_MUSIC`, fallback lingua automatico (`default → it → en_US → en`) e retry automatico.
+  - Esposti `ttsReady` e `ttsStatus` in `/api/state` e nel Pannello Web per diagnosticare subito se il motore vocale è attivo o assente (es. su Waydroid vanilla senza motore TTS).
+
+---
+
 ## v0.15.0-mipad5 (`versionCode: 15001`) — 2026-12-17
 **APK:** `releases/WallPanel-v0.15.0-mipad5-15001.apk`
 

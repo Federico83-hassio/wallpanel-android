@@ -407,6 +407,8 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
                 state.put(MqttUtils.STATE_MODEL, Build.MODEL)
                 state.put(MqttUtils.STATE_MQTT_CONNECTED, mqttConnected)
                 state.put(MqttUtils.STATE_ACTIVE_NOTIFICATIONS, activeNotificationsJson.length())
+                state.put("ttsReady", textToSpeechModule?.isInitialized == true)
+                state.put("ttsStatus", textToSpeechModule?.statusMessage ?: "not_started")
             } catch (e: JSONException) {
                 e.printStackTrace()
             }
@@ -674,10 +676,11 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
     }
 
     private fun configureTextToSpeech() {
-        if (textToSpeechModule == null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+        if (textToSpeechModule == null) {
             textToSpeechModule = TextToSpeechModule(applicationContext)
             textToSpeechModule?.let {
                 lifecycle.addObserver(it)
+                it.start()
             }
         }
     }
