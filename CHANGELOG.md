@@ -4,6 +4,18 @@ Ogni build viene archiviata in `releases/` con nome `WallPanel-v<versionName>-<v
 
 ---
 
+## v0.15.0-mipad5 (`versionCode: 15001`) — 2026-12-17
+**APK:** `releases/WallPanel-v0.15.0-mipad5-15001.apk`
+
+### Novità
+- **Notifiche Pop-up Smart Home a schermo** (`PopupNotificationManager` + `item_popup_notification.xml`):
+  - Card sovrapposte alla plancia in 3 posizioni (`top`, `center` con overlay dim, `bottom`), leggibili da lontano su tablet a muro.
+  - Supporto completo a `id`/tag (stack di più notifiche contemporanee e aggiornamento/chiusura selettiva per `id`), `title`, `message`, `timestamp` automatico `HH:mm`, `icon` (16 icone smart-home predefinite tra cui lavatrice, lavastoviglie, asciugatrice, forno, campanello, porta, acqua, energia, o qualsiasi emoji), `type`/colore (`success`, `info`, `warning`, `alert`, `purple` o hex), `duration` (`0` = persistente fino al tocco su **Fatto**, oppure `>0` s con barra countdown animata), `sound` (`chime`/`alert`/`none`), `wake`, `speak` (TTS) e pulsante azione opzionale (`actionLabel` + `actionUrl`).
+  - Nuovi endpoint REST `POST /api/notify` e `POST /api/notify/clear`, comandi JSON `notify` e `clearNotify`, evento MQTT `event/notify` alla conferma/chiusura e nuove entità HA Discovery (`sensor.active_notifications`, `button.clear_notifications`).
+  - Sezione **Notifiche Pop-up** nel Pannello Web (`http://<ip>:2971`) con lista pop-up attivi, 5 pulsanti di test rapido 1-click (*Lavatrice*, *Lavastoviglie*, *Asciugatrice*, *Campanello*, *Allarme*) ed esempio YAML per Home Assistant.
+
+---
+
 ## v0.14.1-mipad5 (`versionCode: 14101`) — 2026-12-17
 **APK:** `releases/WallPanel-v0.14.1-mipad5-14101.apk`
 

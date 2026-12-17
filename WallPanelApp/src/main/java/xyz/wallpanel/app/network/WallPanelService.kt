@@ -54,12 +54,15 @@ import xyz.wallpanel.app.modules.*
 import xyz.wallpanel.app.persistence.Configuration
 import xyz.wallpanel.app.ui.activities.BaseBrowserActivity.Companion.BROADCAST_ACTION_BRIGHTNESS_WINDOW
 import xyz.wallpanel.app.ui.activities.BaseBrowserActivity.Companion.BROADCAST_ACTION_CLEAR_BROWSER_CACHE
+import xyz.wallpanel.app.ui.activities.BaseBrowserActivity.Companion.BROADCAST_ACTION_CLEAR_NOTIFY
 import xyz.wallpanel.app.ui.activities.BaseBrowserActivity.Companion.BROADCAST_ACTION_DARK_THEME
 import xyz.wallpanel.app.ui.activities.BaseBrowserActivity.Companion.BROADCAST_ACTION_FULLSCREEN
 import xyz.wallpanel.app.ui.activities.BaseBrowserActivity.Companion.BROADCAST_ACTION_GO_BACK
 import xyz.wallpanel.app.ui.activities.BaseBrowserActivity.Companion.BROADCAST_ACTION_GO_FORWARD
 import xyz.wallpanel.app.ui.activities.BaseBrowserActivity.Companion.BROADCAST_ACTION_JS_EXEC
 import xyz.wallpanel.app.ui.activities.BaseBrowserActivity.Companion.BROADCAST_ACTION_LOAD_URL
+import xyz.wallpanel.app.ui.activities.BaseBrowserActivity.Companion.BROADCAST_ACTION_NOTIFY
+import xyz.wallpanel.app.ui.activities.BaseBrowserActivity.Companion.BROADCAST_ACTION_NOTIFY_WAKE
 import xyz.wallpanel.app.ui.activities.BaseBrowserActivity.Companion.BROADCAST_ACTION_OPEN_SETTINGS
 import xyz.wallpanel.app.ui.activities.BaseBrowserActivity.Companion.BROADCAST_ACTION_PREVENT_SLEEP
 import xyz.wallpanel.app.ui.activities.BaseBrowserActivity.Companion.BROADCAST_ACTION_RELOAD_PAGE
@@ -73,6 +76,7 @@ import xyz.wallpanel.app.utils.MqttUtils.Companion.COMMAND_BRIGHTNESS
 import xyz.wallpanel.app.utils.MqttUtils.Companion.COMMAND_CAMERA
 import xyz.wallpanel.app.utils.MqttUtils.Companion.COMMAND_CLEAR_ALERT
 import xyz.wallpanel.app.utils.MqttUtils.Companion.COMMAND_CLEAR_CACHE
+import xyz.wallpanel.app.utils.MqttUtils.Companion.COMMAND_CLEAR_NOTIFY
 import xyz.wallpanel.app.utils.MqttUtils.Companion.COMMAND_DARK_THEME
 import xyz.wallpanel.app.utils.MqttUtils.Companion.COMMAND_DASHBOARD
 import xyz.wallpanel.app.utils.MqttUtils.Companion.COMMAND_EVAL
@@ -81,6 +85,7 @@ import xyz.wallpanel.app.utils.MqttUtils.Companion.COMMAND_GO_BACK
 import xyz.wallpanel.app.utils.MqttUtils.Companion.COMMAND_GO_FORWARD
 import xyz.wallpanel.app.utils.MqttUtils.Companion.COMMAND_LAUNCH_APP
 import xyz.wallpanel.app.utils.MqttUtils.Companion.COMMAND_LAUNCH_URL
+import xyz.wallpanel.app.utils.MqttUtils.Companion.COMMAND_NOTIFY
 import xyz.wallpanel.app.utils.MqttUtils.Companion.COMMAND_PREVENT_SLEEP
 import xyz.wallpanel.app.utils.MqttUtils.Companion.COMMAND_RELAUNCH
 import xyz.wallpanel.app.utils.MqttUtils.Companion.COMMAND_RELOAD
@@ -158,6 +163,7 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
     private var screensaverActive = false
     private var wakeActive = false
     private var systemScreenReceiverRegistered = false
+    private var activeNotificationsJson: JSONArray = JSONArray()
 
     private val restartMqttRunnable = Runnable {
         clearAlertMessage() // clear any dialogs
@@ -223,6 +229,8 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
         filter.addAction(BROADCAST_EVENT_URL_CHANGE)
         filter.addAction(BROADCAST_EVENT_SCREEN_TOUCH)
         filter.addAction(BROADCAST_EVENT_SCREENSAVER_STATE)
+        filter.addAction(BROADCAST_EVENT_NOTIFY_STATE)
+        filter.addAction(BROADCAST_EVENT_NOTIFY_ACTION)
         localBroadCastManager = LocalBroadcastManager.getInstance(this)
         localBroadCastManager?.registerReceiver(mBroadcastReceiver, filter)
 
@@ -398,6 +406,7 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
                 state.put(MqttUtils.STATE_APP_VERSION, getAppVersionName())
                 state.put(MqttUtils.STATE_MODEL, Build.MODEL)
                 state.put(MqttUtils.STATE_MQTT_CONNECTED, mqttConnected)
+                state.put(MqttUtils.STATE_ACTIVE_NOTIFICATIONS, activeNotificationsJson.length())
             } catch (e: JSONException) {
                 e.printStackTrace()
             }
@@ -827,7 +836,35 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
             Timber.i("GET Arrived (/api/state)")
             val fullState = state
             fullState.put("dashboards", getDashboardsJsonArray())
+            fullState.put("notifications", activeNotificationsJson)
             sendJson(response, fullState)
+        }
+
+        server.addAction("POST", "/api/notify") { request, response ->
+            Timber.i("POST Arrived (/api/notify)")
+            val body = parseRequestJson(request)
+            val ok = if (body != null) {
+                triggerPopupNotification(body)
+                true
+            } else {
+                false
+            }
+            val res = JSONObject().apply {
+                put("result", ok)
+                put("activeNotifications", activeNotificationsJson.length())
+            }
+            sendJson(response, res, if (ok) 200 else 400)
+        }
+
+        server.addAction("POST", "/api/notify/clear") { request, response ->
+            Timber.i("POST Arrived (/api/notify/clear)")
+            val body = parseRequestJson(request)
+            val id = body?.optString("id", "")?.trim()?.ifEmpty { null }
+            clearPopupNotifications(id)
+            val res = JSONObject().apply {
+                put("result", true)
+            }
+            sendJson(response, res)
         }
 
         server.addAction("GET", "/api/dashboards") { _, response ->
@@ -1086,6 +1123,29 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
                     clearAlertMessage()
                 }
             }
+            if (commandJson.has(COMMAND_NOTIFY)) {
+                val raw = commandJson.get(COMMAND_NOTIFY)
+                when (raw) {
+                    is JSONObject -> triggerPopupNotification(raw)
+                    else -> {
+                        val text = raw.toString().trim()
+                        if (text.isNotEmpty()) {
+                            triggerPopupNotification(JSONObject().apply {
+                                put("title", "Notifica")
+                                put("message", text)
+                            })
+                        }
+                    }
+                }
+            }
+            if (commandJson.has(COMMAND_CLEAR_NOTIFY)) {
+                val raw = commandJson.get(COMMAND_CLEAR_NOTIFY)
+                when (raw) {
+                    is Boolean -> if (raw) clearPopupNotifications(null)
+                    is String -> clearPopupNotifications(raw.trim().ifEmpty { null })
+                    else -> clearPopupNotifications(null)
+                }
+            }
             if (commandJson.has(COMMAND_TOAST)) {
                 val msg = commandJson.getString(COMMAND_TOAST).trim()
                 if (msg.isNotEmpty()) {
@@ -1330,6 +1390,42 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
         bm.sendBroadcast(intent)
     }
 
+    private fun triggerPopupNotification(notifyJson: JSONObject) {
+        val wake = notifyJson.optBoolean("wake", true)
+        if (wake) {
+            configurePowerOptions()
+            wakeScreen()
+        }
+        if (notifyJson.has("speak")) {
+            val speakVal = notifyJson.get("speak")
+            val textToSpeak = when (speakVal) {
+                is Boolean -> if (speakVal) {
+                    val t = notifyJson.optString("title", "").trim()
+                    val m = notifyJson.optString("message", "").trim()
+                    listOf(t, m).filter { it.isNotEmpty() }.joinToString(". ")
+                } else ""
+                else -> speakVal.toString().trim()
+            }
+            if (textToSpeak.isNotEmpty()) {
+                speakMessage(textToSpeak)
+            }
+        }
+        val intent = Intent(BROADCAST_ACTION_NOTIFY).apply {
+            putExtra(BROADCAST_ACTION_NOTIFY, notifyJson.toString())
+            putExtra(BROADCAST_ACTION_NOTIFY_WAKE, wake)
+        }
+        LocalBroadcastManager.getInstance(applicationContext).sendBroadcast(intent)
+    }
+
+    private fun clearPopupNotifications(id: String?) {
+        val intent = Intent(BROADCAST_ACTION_CLEAR_NOTIFY).apply {
+            if (!id.isNullOrBlank()) {
+                putExtra(BROADCAST_ACTION_CLEAR_NOTIFY, id)
+            }
+        }
+        LocalBroadcastManager.getInstance(applicationContext).sendBroadcast(intent)
+    }
+
     private fun publishMotionDetected() {
         val delay = (configuration.motionResetTime * 1000).toLong()
         if (!motionDetected) {
@@ -1568,6 +1664,13 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
         }
         publishMessage("$discPrefix/sensor/$clientId/wifi_rssi/config", rssiSensor.toString(), true)
 
+        val activeNotifySensor = buildBaseDiscoveryDef("Active Notifications", "active_notifications").apply {
+            put("state_topic", stateTopic)
+            put("value_template", "{{ value_json.activeNotifications | default(0) }}")
+            put("icon", "mdi:bell-badge")
+        }
+        publishMessage("$discPrefix/sensor/$clientId/active_notifications/config", activeNotifySensor.toString(), true)
+
         // Text entities (URL, Launch URL, TTS Speak, Alert)
         val urlText = buildBaseDiscoveryDef("Browse URL", "browse_url").apply {
             put("state_topic", stateTopic)
@@ -1699,6 +1802,7 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
         publishButton("Clear Cache", "clear_cache_btn", "{\"clearCache\": true}", "mdi:broom", "config")
         publishButton("Wake Screen", "wake_btn", "{\"wake\": true}", "mdi:lightbulb-on")
         publishButton("Clear Alert", "clear_alert_btn", "{\"clearAlert\": true}", "mdi:close-box-outline")
+        publishButton("Clear Notifications", "clear_notify_btn", "{\"clearNotify\": true}", "mdi:bell-off")
         publishButton("Go Back", "go_back_btn", "{\"goBack\": true}", "mdi:arrow-left")
         publishButton("Open Settings", "settings_btn", "{\"settings\": true}", "mdi:cog", "config")
     }
@@ -1824,6 +1928,19 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
                 screensaverActive = intent.getBooleanExtra(BROADCAST_EVENT_SCREENSAVER_STATE, false)
                 Timber.i("Screensaver active: $screensaverActive")
                 publishApplicationState(force = true)
+            } else if (BROADCAST_EVENT_NOTIFY_STATE == intent.action) {
+                val raw = intent.getStringExtra(BROADCAST_EVENT_NOTIFY_STATE).orEmpty()
+                activeNotificationsJson = try {
+                    if (raw.isNotEmpty()) JSONArray(raw) else JSONArray()
+                } catch (_: Exception) {
+                    JSONArray()
+                }
+                publishApplicationState(force = true)
+            } else if (BROADCAST_EVENT_NOTIFY_ACTION == intent.action) {
+                val raw = intent.getStringExtra(BROADCAST_EVENT_NOTIFY_ACTION).orEmpty()
+                if (raw.isNotEmpty()) {
+                    publishMessage("${configuration.mqttBaseTopic}${MqttUtils.TOPIC_EVENT_NOTIFY}", raw, false)
+                }
             } else if (BROADCAST_EVENT_SCREEN_TOUCH == intent.action) {
                 Timber.i("Screen touched")
                 screensaverActive = false
@@ -1883,6 +2000,8 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
         const val BROADCAST_EVENT_URL_CHANGE = "BROADCAST_EVENT_URL_CHANGE"
         const val BROADCAST_EVENT_SCREEN_TOUCH = "BROADCAST_EVENT_SCREEN_TOUCH"
         const val BROADCAST_EVENT_SCREENSAVER_STATE = "BROADCAST_EVENT_SCREENSAVER_STATE"
+        const val BROADCAST_EVENT_NOTIFY_STATE = "BROADCAST_EVENT_NOTIFY_STATE"
+        const val BROADCAST_EVENT_NOTIFY_ACTION = "BROADCAST_EVENT_NOTIFY_ACTION"
         const val SCREEN_WAKE_TIME = 30000L
         const val BROADCAST_ALERT_MESSAGE = "BROADCAST_ALERT_MESSAGE"
         const val BROADCAST_CLEAR_ALERT_MESSAGE = "BROADCAST_CLEAR_ALERT_MESSAGE"

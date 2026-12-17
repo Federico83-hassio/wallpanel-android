@@ -167,6 +167,17 @@ abstract class BaseBrowserActivity : DaggerAppCompatActivity() {
                     lp.screenBrightness = brightness / 255f
                     window.attributes = lp
                 }
+            } else if (BROADCAST_ACTION_NOTIFY == intent.action && !isFinishing) {
+                val payload = intent.getStringExtra(BROADCAST_ACTION_NOTIFY)
+                val wake = intent.getBooleanExtra(BROADCAST_ACTION_NOTIFY_WAKE, true)
+                if (wake) {
+                    stopDisconnectTimer()
+                    hideScreenSaver()
+                }
+                payload?.let { showPopupNotification(it) }
+            } else if (BROADCAST_ACTION_CLEAR_NOTIFY == intent.action && !isFinishing) {
+                val id = intent.getStringExtra(BROADCAST_ACTION_CLEAR_NOTIFY)
+                clearPopupNotification(id)
             } else if (BROADCAST_ACTION_RELOAD_PAGE == intent.action && !isFinishing) {
                 hideScreenSaver()
             } else if (BROADCAST_SERVICE_STARTED == intent.action && !isFinishing) {
@@ -229,6 +240,8 @@ abstract class BaseBrowserActivity : DaggerAppCompatActivity() {
         filter.addAction(BROADCAST_ACTION_GO_BACK)
         filter.addAction(BROADCAST_ACTION_GO_FORWARD)
         filter.addAction(BROADCAST_ACTION_BRIGHTNESS_WINDOW)
+        filter.addAction(BROADCAST_ACTION_NOTIFY)
+        filter.addAction(BROADCAST_ACTION_CLEAR_NOTIFY)
         filter.addAction(BROADCAST_SERVICE_STARTED)
         val bm = LocalBroadcastManager.getInstance(this)
         bm.registerReceiver(mBroadcastReceiver, filter)
@@ -474,6 +487,8 @@ abstract class BaseBrowserActivity : DaggerAppCompatActivity() {
     protected abstract fun applyZoom(zoom: Float)
     protected abstract fun goBack()
     protected abstract fun goForward()
+    protected abstract fun showPopupNotification(jsonPayload: String)
+    protected abstract fun clearPopupNotification(id: String?)
     protected abstract fun complete()
     protected abstract fun openSettings()
 
@@ -492,6 +507,9 @@ abstract class BaseBrowserActivity : DaggerAppCompatActivity() {
         const val BROADCAST_ACTION_GO_BACK = "BROADCAST_ACTION_GO_BACK"
         const val BROADCAST_ACTION_GO_FORWARD = "BROADCAST_ACTION_GO_FORWARD"
         const val BROADCAST_ACTION_BRIGHTNESS_WINDOW = "BROADCAST_ACTION_BRIGHTNESS_WINDOW"
+        const val BROADCAST_ACTION_NOTIFY = "BROADCAST_ACTION_NOTIFY"
+        const val BROADCAST_ACTION_NOTIFY_WAKE = "BROADCAST_ACTION_NOTIFY_WAKE"
+        const val BROADCAST_ACTION_CLEAR_NOTIFY = "BROADCAST_ACTION_CLEAR_NOTIFY"
         const val REQUEST_CODE_PERMISSION_AUDIO = 12
         const val REQUEST_CODE_PERMISSION_CAMERA = 13
     }

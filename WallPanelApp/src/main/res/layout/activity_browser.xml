@@ -60,18 +60,62 @@
         app:pressedTranslationZ="0dp"
         app:srcCompat="@drawable/ic_dashboard_white" />
 
-    <!--<Button
-        android:id="@+id/refreshButton"
-        style="@style/ButtonGreen.Small"
-        android:layout_width="wrap_content"
+    <!-- Top floating banner notifications -->
+    <LinearLayout
+        android:id="@+id/popupTopContainer"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:paddingEnd="16dp"
-        app:srcCompat="@drawable/ic_baseline_refresh"
-        android:drawableStart="@drawable/ic_baseline_refresh"
-        android:drawablePadding="8dp"
+        android:layout_gravity="top|center_horizontal"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:elevation="16dp"
+        android:orientation="vertical"
+        android:paddingStart="24dp"
+        android:paddingTop="20dp"
+        android:paddingEnd="24dp"
+        android:paddingBottom="8dp" />
+
+    <!-- Centered modal notifications overlay -->
+    <FrameLayout
+        android:id="@+id/popupCenterOverlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#88020617"
+        android:clickable="true"
+        android:elevation="20dp"
+        android:focusable="true"
+        android:padding="28dp"
+        android:visibility="gone">
+
+        <ScrollView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:fillViewport="false">
+
+            <LinearLayout
+                android:id="@+id/popupCenterContainer"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:clipChildren="false"
+                android:clipToPadding="false"
+                android:orientation="vertical" />
+        </ScrollView>
+    </FrameLayout>
+
+    <!-- Bottom floating banner notifications -->
+    <LinearLayout
+        android:id="@+id/popupBottomContainer"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
         android:layout_gravity="bottom|center_horizontal"
-        android:layout_marginBottom="24dp"
-        android:visibility="gone"
-        android:text="Refresh"/>
--->
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:elevation="16dp"
+        android:orientation="vertical"
+        android:paddingStart="24dp"
+        android:paddingTop="8dp"
+        android:paddingEnd="24dp"
+        android:paddingBottom="24dp" />
+
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

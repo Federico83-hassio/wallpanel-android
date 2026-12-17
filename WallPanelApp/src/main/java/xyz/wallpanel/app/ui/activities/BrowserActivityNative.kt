@@ -34,9 +34,15 @@ import androidx.appcompat.app.AppCompatDelegate
 import androidx.coordinatorlayout.widget.CoordinatorLayout
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.localbroadcastmanager.content.LocalBroadcastManager
+import org.json.JSONArray
+import org.json.JSONObject
 import xyz.wallpanel.app.databinding.ActivityBrowserBinding
 import xyz.wallpanel.app.network.ConnectionLiveData
+import xyz.wallpanel.app.network.WallPanelService
 import xyz.wallpanel.app.ui.fragments.CodeBottomSheetFragment
+import xyz.wallpanel.app.ui.views.PopupNotification
+import xyz.wallpanel.app.ui.views.PopupNotificationManager
 import xyz.wallpanel.app.utils.InternalWebChromeClient
 import xyz.wallpanel.app.ui.views.WebClientCallback
 import xyz.wallpanel.app.utils.InternalWebClient
@@ -61,6 +67,7 @@ class BrowserActivityNative : BaseBrowserActivity(), WebClientCallback {
     override var isConnected = true
     private var webkitPermissionRequest: PermissionRequest? = null
     private var awaitingReconnect = false
+    private var popupNotificationManager: PopupNotificationManager? = null
 
     private val reloadPageRunnable = Runnable {
         initWebPageLoad()
@@ -112,7 +119,45 @@ class BrowserActivityNative : BaseBrowserActivity(), WebClientCallback {
 
         configureConnection()
         configureWebView(binding.root)
+        configurePopupNotifications()
         initWebPageLoad()
+    }
+
+    private fun configurePopupNotifications() {
+        popupNotificationManager = PopupNotificationManager(
+            context = this,
+            topContainer = binding.popupTopContainer,
+            centerOverlay = binding.popupCenterOverlay,
+            centerContainer = binding.popupCenterContainer,
+            bottomContainer = binding.popupBottomContainer,
+            listener = object : PopupNotificationManager.Listener {
+                override fun onNotificationStateChanged(active: List<PopupNotification>) {
+                    val arr = JSONArray()
+                    active.forEach { arr.put(it.toJson()) }
+                    val intent = Intent(WallPanelService.BROADCAST_EVENT_NOTIFY_STATE).apply {
+                        putExtra(WallPanelService.BROADCAST_EVENT_NOTIFY_STATE, arr.toString())
+                    }
+                    LocalBroadcastManager.getInstance(applicationContext).sendBroadcast(intent)
+                }
+
+                override fun onNotificationEvent(notification: PopupNotification, action: String) {
+                    val eventJson = JSONObject().apply {
+                        put("id", notification.id)
+                        put("title", notification.title)
+                        put("action", action)
+                        put("timestamp", notification.timestamp)
+                    }
+                    val intent = Intent(WallPanelService.BROADCAST_EVENT_NOTIFY_ACTION).apply {
+                        putExtra(WallPanelService.BROADCAST_EVENT_NOTIFY_ACTION, eventJson.toString())
+                    }
+                    LocalBroadcastManager.getInstance(applicationContext).sendBroadcast(intent)
+                }
+
+                override fun onNotificationActionUrl(url: String) {
+                    loadWebViewUrl(url)
+                }
+            }
+        )
     }
 
     private var returningFromSettings = false
@@ -167,6 +212,7 @@ class BrowserActivityNative : BaseBrowserActivity(), WebClientCallback {
 
     override fun onDestroy() {
         super.onDestroy()
+        popupNotificationManager?.destroy()
         codeBottomSheet?.dismiss()
     }
 
@@ -231,6 +277,23 @@ class BrowserActivityNative : BaseBrowserActivity(), WebClientCallback {
     override fun goForward() {
         if (webView.canGoForward()) {
             webView.goForward()
+        }
+    }
+
+    override fun showPopupNotification(jsonPayload: String) {
+        try {
+            val notification = PopupNotification.fromJson(JSONObject(jsonPayload))
+            popupNotificationManager?.show(notification)
+        } catch (e: Exception) {
+            Timber.e(e, "Invalid popup notification payload")
+        }
+    }
+
+    override fun clearPopupNotification(id: String?) {
+        if (id.isNullOrBlank()) {
+            popupNotificationManager?.clearAll("cleared")
+        } else {
+            popupNotificationManager?.dismiss(id, "cleared")
         }
     }
 

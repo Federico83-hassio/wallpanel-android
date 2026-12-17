@@ -108,7 +108,7 @@
     color: var(--muted);
     margin-bottom: 5px;
   }
-  input[type="text"], input[type="url"], input[type="number"], textarea {
+  input[type="text"], input[type="url"], input[type="number"], select, textarea {
     width: 100%;
     padding: 9px 11px;
     border-radius: 8px;
@@ -118,7 +118,7 @@
     font-size: 0.9rem;
     outline: none;
   }
-  input:focus, textarea:focus { border-color: var(--accent); }
+  input:focus, select:focus, textarea:focus { border-color: var(--accent); }
   textarea { min-height: 68px; resize: vertical; font-family: ui-monospace, monospace; font-size: 0.84rem; }
 
   .row {
@@ -484,6 +484,117 @@
       </div>
     </section>
 
+    <!-- NOTIFICHE POP-UP SMART HOME -->
+    <section class="card full">
+      <h2>
+        <span>Notifiche Pop-up a Schermo (Elettrodomestici &amp; Eventi)</span>
+        <span class="row">
+          <span class="badge" id="lblActiveNotif">Attive: 0</span>
+          <button class="danger small" onclick="clearAllNotify()">Chiudi tutte</button>
+        </span>
+      </h2>
+
+      <div id="activeNotifyList" style="margin-bottom:12px;"></div>
+
+      <label>Test rapido 1-click</label>
+      <div class="row" style="margin-bottom:14px;">
+        <button class="success small" onclick="quickNotify('lavatrice')">🧺 Lavatrice terminata</button>
+        <button class="primary small" onclick="quickNotify('lavastoviglie')">🍽️ Lavastoviglie terminata</button>
+        <button class="small" onclick="quickNotify('asciugatrice')">👕 Asciugatrice pronta</button>
+        <button class="small" onclick="quickNotify('campanello')">🔔 Campanello</button>
+        <button class="danger small" onclick="quickNotify('allarme')">🚨 Allarme / Acqua</button>
+      </div>
+
+      <div class="row">
+        <div class="field grow">
+          <label>Titolo</label>
+          <input type="text" id="ntfTitle" placeholder="Es. Lavatrice terminata" value="Lavatrice terminata">
+        </div>
+        <div class="field" style="flex: 0 1 180px;">
+          <label>ID / Tag (opzionale)</label>
+          <input type="text" id="ntfId" placeholder="es. lavatrice" value="lavatrice">
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Messaggio</label>
+        <input type="text" id="ntfMessage" placeholder="Es. Il ciclo Cotone 40° è finito!" value="Il ciclo è completato. Ricordati di stendere i panni!">
+      </div>
+
+      <div class="row">
+        <div class="field grow">
+          <label>Icona</label>
+          <select id="ntfIcon">
+            <option value="washing_machine">🧺 Lavatrice (washing_machine)</option>
+            <option value="dishwasher">🍽️ Lavastoviglie (dishwasher)</option>
+            <option value="dryer">👕 Asciugatrice (dryer)</option>
+            <option value="oven">♨️ Forno / Cucina (oven)</option>
+            <option value="robot">🤖 Robot aspirapolvere (robot)</option>
+            <option value="bell">🔔 Campanello (bell)</option>
+            <option value="door">🚪 Porta / Finestra (door)</option>
+            <option value="camera">📷 Telecamera (camera)</option>
+            <option value="water">💧 Acqua / Perdita (water)</option>
+            <option value="energy">⚡ Energia (energy)</option>
+            <option value="weather">🌧️ Meteo (weather)</option>
+            <option value="package">📦 Pacco / Consegna (package)</option>
+            <option value="alarm">🚨 Allarme (alarm)</option>
+            <option value="warning">⚠️ Avviso (warning)</option>
+            <option value="success">✅ Completato (success)</option>
+            <option value="info">ℹ️ Info (info)</option>
+          </select>
+        </div>
+        <div class="field grow">
+          <label>Stile / Colore</label>
+          <select id="ntfType">
+            <option value="success">Verde (success)</option>
+            <option value="info">Azzurro (info)</option>
+            <option value="warning">Ambra (warning)</option>
+            <option value="alert">Rosso (alert)</option>
+            <option value="purple">Viola (purple)</option>
+          </select>
+        </div>
+        <div class="field grow">
+          <label>Posizione</label>
+          <select id="ntfPos">
+            <option value="top">Banner in alto (top)</option>
+            <option value="center">Pop-up centrato (center)</option>
+            <option value="bottom">Banner in basso (bottom)</option>
+          </select>
+        </div>
+        <div class="field" style="flex: 0 1 150px;">
+          <label>Durata sec (0 = fissa)</label>
+          <input type="number" id="ntfDuration" min="0" max="3600" value="0">
+        </div>
+        <div class="field" style="flex: 0 1 150px;">
+          <label>Suono</label>
+          <select id="ntfSound">
+            <option value="chime">Notifica (chime)</option>
+            <option value="alert">Allarme (alert)</option>
+            <option value="none">Silenzioso (none)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="field grow">
+          <label>Pulsante azione (opzionale, es. Apri Telecamera)</label>
+          <input type="text" id="ntfActionLabel" placeholder="Lascia vuoto se non serve">
+        </div>
+        <div class="field grow">
+          <label>URL azione (opzionale)</label>
+          <input type="url" id="ntfActionUrl" placeholder="http://homeassistant.local:8123/lovelace/cam">
+        </div>
+      </div>
+
+      <div class="row" style="justify-content: space-between; margin-top: 6px;">
+        <div class="row">
+          <label class="check-item" style="margin:0;"><input type="checkbox" id="ntfWake" checked> Sveglia schermo</label>
+          <label class="check-item" style="margin:0;"><input type="checkbox" id="ntfSpeak"> Leggi con TTS</label>
+        </div>
+        <button class="primary" onclick="sendCustomNotify()">Invia Pop-up</button>
+      </div>
+    </section>
+
     <!-- IMPOSTAZIONI REMOTE -->
     <section class="card full">
       <h2>
@@ -615,6 +726,118 @@ function renderState(s) {
     dashboards = s.dashboards;
     renderPresets();
   }
+
+  if (Array.isArray(s.notifications)) {
+    renderActiveNotifications(s.notifications);
+  } else if (typeof s.activeNotifications === 'number') {
+    document.getElementById('lblActiveNotif').textContent = 'Attive: ' + s.activeNotifications;
+  }
+}
+
+function renderActiveNotifications(list) {
+  document.getElementById('lblActiveNotif').textContent = 'Attive: ' + list.length;
+  const box = document.getElementById('activeNotifyList');
+  if (!list.length) {
+    box.innerHTML = '';
+    return;
+  }
+  box.innerHTML = '<label>Pop-up attualmente visibili sul tablet</label><div class="presets">' +
+    list.map(n => `
+      <div class="preset active">
+        <div class="preset-head">
+          <span class="preset-name">${escapeHtml(n.title)}</span>
+          <button class="danger small" onclick="clearNotifyById('${escapeHtml(n.id)}')">&times;</button>
+        </div>
+        <div class="preset-url">${escapeHtml(n.message || '')}</div>
+        <div class="preset-url">ID: ${escapeHtml(n.id)} • ${escapeHtml(n.timestamp || '')}${n.duration === 0 ? ' • Persistente' : ' • ' + n.duration + 's'}</div>
+      </div>
+    `).join('') + '</div>';
+}
+
+async function sendNotifyPayload(payload) {
+  try {
+    const res = await fetch('/api/notify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    showToast(data.result ? 'Pop-up inviato al tablet' : 'Errore invio pop-up', !data.result);
+    setTimeout(loadState, 300);
+  } catch (e) {
+    showToast('Errore di connessione', true);
+  }
+}
+
+function sendCustomNotify() {
+  const title = document.getElementById('ntfTitle').value.trim();
+  const message = document.getElementById('ntfMessage').value.trim();
+  if (!title && !message) return showToast('Inserisci almeno titolo o messaggio', true);
+  const payload = {
+    id: document.getElementById('ntfId').value.trim(),
+    title: title || 'Notifica',
+    message,
+    icon: document.getElementById('ntfIcon').value,
+    type: document.getElementById('ntfType').value,
+    position: document.getElementById('ntfPos').value,
+    duration: Math.max(0, parseInt(document.getElementById('ntfDuration').value, 10) || 0),
+    sound: document.getElementById('ntfSound').value,
+    wake: document.getElementById('ntfWake').checked,
+    speak: document.getElementById('ntfSpeak').checked,
+    actionLabel: document.getElementById('ntfActionLabel').value.trim(),
+    actionUrl: document.getElementById('ntfActionUrl').value.trim()
+  };
+  sendNotifyPayload(payload);
+}
+
+function quickNotify(kind) {
+  const presets = {
+    lavatrice: {
+      id: 'lavatrice', title: 'Lavatrice terminata',
+      message: 'Il ciclo di lavaggio è finito. Ricordati di stendere i panni!',
+      icon: 'washing_machine', type: 'success', position: 'top', duration: 0, sound: 'chime', wake: true
+    },
+    lavastoviglie: {
+      id: 'lavastoviglie', title: 'Lavastoviglie terminata',
+      message: 'Ciclo completato, le stoviglie sono pronte.',
+      icon: 'dishwasher', type: 'info', position: 'top', duration: 0, sound: 'chime', wake: true
+    },
+    asciugatrice: {
+      id: 'asciugatrice', title: 'Asciugatrice pronta',
+      message: 'Bucato asciutto! Apri lo sportello per evitare pieghe.',
+      icon: 'dryer', type: 'purple', position: 'top', duration: 0, sound: 'chime', wake: true
+    },
+    campanello: {
+      id: 'campanello', title: 'Qualcuno ha suonato',
+      message: 'Movimento o campanello rilevato all’ingresso.',
+      icon: 'bell', type: 'warning', position: 'center', duration: 20, sound: 'chime', wake: true
+    },
+    allarme: {
+      id: 'allarme', title: 'Attenzione: Perdita acqua',
+      message: 'Sensore allagamento attivato in lavanderia!',
+      icon: 'water', type: 'alert', position: 'center', duration: 0, sound: 'alert', wake: true
+    }
+  };
+  if (presets[kind]) sendNotifyPayload(presets[kind]);
+}
+
+async function clearNotifyById(id) {
+  await fetch('/api/notify/clear', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id })
+  });
+  setTimeout(loadState, 250);
+}
+
+async function clearAllNotify() {
+  await fetch('/api/notify/clear', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: '{}'
+  });
+  showToast('Notifiche chiuse');
+  setTimeout(loadState, 250);
 }
 
 function escapeHtml(str) {
@@ -836,6 +1059,26 @@ curl -X POST ${base}/api/command -H "Content-Type: application/json" \\
 # Controllo multiplo (luminosità, volume, screensaver, TTS, alert)
 curl -X POST ${base}/api/command -H "Content-Type: application/json" \\
   -d '{"brightness": 180, "volume": 60, "screensaver": false, "speak": "Benvenuto a casa"}'
+
+# Invia pop-up notifica persistente (es. fine lavatrice) via REST
+curl -X POST ${base}/api/notify -H "Content-Type: application/json" \\
+  -d '{"id":"lavatrice","title":"Lavatrice terminata","message":"Ciclo finito!","icon":"washing_machine","type":"success","position":"top","duration":0,"sound":"chime","wake":true,"speak":false}'
+
+# Chiudi solo la notifica "lavatrice" (es. quando apri lo sportello)
+curl -X POST ${base}/api/notify/clear -H "Content-Type: application/json" \\
+  -d '{"id":"lavatrice"}'
+
+# Esempio automazione Home Assistant via MQTT (topic: wallpanel/mywallpanel/command):
+# action: mqtt.publish
+# data:
+#   topic: wallpanel/mywallpanel/command
+#   payload: >-
+#     {"notify": {"id": "lavatrice", "title": "Lavatrice terminata",
+#     "message": "Ricordati di stendere i panni!", "icon": "washing_machine",
+#     "type": "success", "duration": 0, "sound": "chime", "wake": true}}
+#
+# Quando premi "Fatto" sul tablet, WallPanel pubblica su wallpanel/mywallpanel/event/notify:
+#   {"id":"lavatrice","title":"Lavatrice terminata","action":"dismissed","timestamp":"11:45"}
 
 # Leggi / modifica impostazioni remote
 curl ${base}/api/settings
