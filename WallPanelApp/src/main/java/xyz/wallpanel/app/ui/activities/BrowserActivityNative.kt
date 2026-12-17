@@ -16,6 +16,7 @@
 
 package xyz.wallpanel.app.ui.activities
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -26,7 +27,6 @@ import android.os.Looper
 import android.provider.Browser
 import android.view.*
 import android.webkit.*
-import android.widget.Button
 import android.widget.Toast
 import androidx.annotation.RequiresApi
 import androidx.appcompat.app.AlertDialog
@@ -34,18 +34,12 @@ import androidx.appcompat.app.AppCompatDelegate
 import androidx.coordinatorlayout.widget.CoordinatorLayout
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
-import androidx.lifecycle.LifecycleObserver
-import com.google.firebase.crashlytics.FirebaseCrashlytics
-import com.google.firebase.crashlytics.ktx.crashlytics
-import com.google.firebase.crashlytics.ktx.setCustomKeys
-import com.google.firebase.ktx.Firebase
 import xyz.wallpanel.app.databinding.ActivityBrowserBinding
 import xyz.wallpanel.app.network.ConnectionLiveData
 import xyz.wallpanel.app.ui.fragments.CodeBottomSheetFragment
 import xyz.wallpanel.app.utils.InternalWebChromeClient
 import xyz.wallpanel.app.ui.views.WebClientCallback
 import xyz.wallpanel.app.utils.InternalWebClient
-import xyz.wallpanel.app.BuildConfig
 import xyz.wallpanel.app.R
 import timber.log.Timber
 import java.net.URISyntaxException
@@ -53,7 +47,7 @@ import java.util.*
 import java.util.concurrent.TimeUnit
 
 
-class BrowserActivityNative : BaseBrowserActivity(), LifecycleObserver, WebClientCallback {
+class BrowserActivityNative : BaseBrowserActivity(), WebClientCallback {
 
     private lateinit var webView: WebView
     private lateinit var binding: ActivityBrowserBinding
@@ -94,15 +88,7 @@ class BrowserActivityNative : BaseBrowserActivity(), LifecycleObserver, WebClien
 
         super.onCreate(savedInstanceState)
 
-        if (BuildConfig.DEBUG) {
-            configuration.mqttBroker = BuildConfig.BROKER
-            configuration.mqttUsername = BuildConfig.BROKER_USERNAME
-            configuration.mqttPassword = BuildConfig.BROKER_PASS
-            configuration.appLaunchUrl = BuildConfig.HASS_URL
-            configuration.isFirstTime = false
-            configuration.settingsCode = BuildConfig.CODE.toString()
-            configuration.hasClockScreenSaver = true
-        }
+        requestNotificationPermissionIfNeeded()
 
         binding = ActivityBrowserBinding.inflate(layoutInflater)
         try {
@@ -129,7 +115,13 @@ class BrowserActivityNative : BaseBrowserActivity(), LifecycleObserver, WebClien
         initWebPageLoad()
     }
 
+    private var returningFromSettings = false
+
     override fun onStart() {
+        if (returningFromSettings) {
+            returningFromSettings = false
+            wallPanelService?.let { stopService(it) }
+        }
         super.onStart()
         if (configuration.useDarkTheme) {
             AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES)
@@ -180,8 +172,7 @@ class BrowserActivityNative : BaseBrowserActivity(), LifecycleObserver, WebClien
 
     override fun openSettings() {
         hideScreenSaver()
-        // Stop our service for performance reasons and to pick up changes
-        stopService(wallPanelService)
+        returningFromSettings = true
         val intent = SettingsActivity.createStartIntent(this)
         startActivity(intent)
     }
@@ -222,6 +213,25 @@ class BrowserActivityNative : BaseBrowserActivity(), LifecycleObserver, WebClien
 
     override fun reload() {
         webView.reload()
+    }
+
+    override fun applyZoom(zoom: Float) {
+        val percent = (zoom * 100).toInt().coerceIn(50, 300)
+        webView.setInitialScale(percent)
+        webView.settings.textZoom = percent
+        webView.reload()
+    }
+
+    override fun goBack() {
+        if (webView.canGoBack()) {
+            webView.goBack()
+        }
+    }
+
+    override fun goForward() {
+        if (webView.canGoForward()) {
+            webView.goForward()
+        }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -285,25 +295,61 @@ class BrowserActivityNative : BaseBrowserActivity(), LifecycleObserver, WebClien
         reconnectionHandler.removeCallbacks(reloadPageRunnable)
     }
 
+    private fun requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(
+                    this,
+                    Manifest.permission.POST_NOTIFICATIONS
+                ) != PackageManager.PERMISSION_GRANTED
+            ) {
+                ActivityCompat.requestPermissions(
+                    this,
+                    arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                    REQUEST_CODE_PERMISSION_NOTIFICATIONS
+                )
+            }
+        }
+    }
+
     @RequiresApi(Build.VERSION_CODES.LOLLIPOP)
     override fun askForWebkitPermission(permission: String, requestCode: Int) {
+        val androidPermission = when (permission) {
+            PermissionRequest.RESOURCE_AUDIO_CAPTURE -> Manifest.permission.RECORD_AUDIO
+            PermissionRequest.RESOURCE_VIDEO_CAPTURE -> Manifest.permission.CAMERA
+            else -> permission
+        }
         if (ContextCompat.checkSelfPermission(
                 applicationContext,
-                permission
+                androidPermission
             ) != PackageManager.PERMISSION_GRANTED
         ) {
-            // Should we show an explanation?
-            if (ActivityCompat.shouldShowRequestPermissionRationale(this, permission)) {
-                // Show an explanation to the user *asynchronously* -- don't block
-                // this thread waiting for the user's response! After the user
-                // sees the explanation, try again to request the permission.
-            } else {
-                // No explanation needed, we can request the permission.
-                ActivityCompat.requestPermissions(this, arrayOf(permission), requestCode)
-            }
+            ActivityCompat.requestPermissions(this, arrayOf(androidPermission), requestCode)
         } else {
             webkitPermissionRequest?.grant(webkitPermissionRequest?.resources)
         }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        when (requestCode) {
+            REQUEST_CODE_PERMISSION_AUDIO,
+            REQUEST_CODE_PERMISSION_CAMERA -> {
+                if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                    webkitPermissionRequest?.grant(webkitPermissionRequest?.resources)
+                } else {
+                    webkitPermissionRequest?.deny()
+                }
+                webkitPermissionRequest = null
+            }
+        }
+    }
+
+    companion object {
+        private const val REQUEST_CODE_PERMISSION_NOTIFICATIONS = 14
     }
 
     private fun configureConnection() {

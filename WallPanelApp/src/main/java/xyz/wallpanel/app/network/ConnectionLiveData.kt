@@ -16,60 +16,70 @@
 
 package xyz.wallpanel.app.network
 
-import androidx.lifecycle.MutableLiveData
-import android.content.BroadcastReceiver
 import android.content.Context
-import android.content.Intent
-import android.content.IntentFilter
 import android.net.ConnectivityManager
-
+import android.net.Network
+import android.net.NetworkCapabilities
+import androidx.lifecycle.MutableLiveData
 import timber.log.Timber
 import java.util.concurrent.atomic.AtomicBoolean
 
-class ConnectionLiveData(private val context: Context) : MutableLiveData<Boolean>() {
+class ConnectionLiveData(context: Context) : MutableLiveData<Boolean>() {
 
-    private var connCallbackListener: ConnCallbackListener? = null
+    private val connectivityManager =
+        context.applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
 
-    init {
-        connCallbackListener = object : ConnCallbackListener {
-            override fun networkConnect() {
-                value = true
-            }
-            override fun networkDisconnect() {
-                value = false
+    private val networkCallback = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) {
+            Timber.d("Network Connected")
+            hasNetwork.set(true)
+            postValue(true)
+        }
+
+        override fun onLost(network: Network) {
+            val stillConnected = isCurrentlyConnected()
+            if (!stillConnected && hasNetwork.get()) {
+                Timber.d("Network Disconnected")
+                hasNetwork.set(false)
+                postValue(false)
             }
         }
+
+        override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) {
+            val validated = networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            if (validated && !hasNetwork.get()) {
+                Timber.d("Network Connected (capabilities)")
+                hasNetwork.set(true)
+                postValue(true)
+            }
+        }
+    }
+
+    private fun isCurrentlyConnected(): Boolean {
+        val activeNetwork = connectivityManager.activeNetwork ?: return false
+        val capabilities = connectivityManager.getNetworkCapabilities(activeNetwork) ?: return false
+        return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
     }
 
     override fun onActive() {
         super.onActive()
-        context.registerReceiver(connectionReceiver, IntentFilter(ConnectivityManager.CONNECTIVITY_ACTION))
+        val connected = isCurrentlyConnected()
+        hasNetwork.set(connected)
+        postValue(connected)
+        try {
+            connectivityManager.registerDefaultNetworkCallback(networkCallback)
+        } catch (e: Exception) {
+            Timber.e(e, "Failed to register network callback")
+        }
     }
 
     override fun onInactive() {
         super.onInactive()
-        context.unregisterReceiver(connectionReceiver)
-    }
-
-    private val connectionReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) {
-            val connectivityManager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-            val currentNetworkInfo = connectivityManager.activeNetworkInfo
-            if (currentNetworkInfo != null && currentNetworkInfo.isConnected) {
-                Timber.d("Network Connected")
-                hasNetwork.set(true)
-                value = true
-            } else if (hasNetwork.get()) {
-                Timber.d("Network Disconnected")
-                hasNetwork.set(false)
-                value = false
-            }
+        try {
+            connectivityManager.unregisterNetworkCallback(networkCallback)
+        } catch (e: Exception) {
+            Timber.w(e, "Failed to unregister network callback")
         }
-    }
-
-    interface ConnCallbackListener {
-        fun networkConnect()
-        fun networkDisconnect()
     }
 
     companion object {

@@ -194,27 +194,26 @@ class CameraSettingsFragment : BaseSettingsFragment() {
     }
 
     private fun requestCameraPermissions() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !configuration.cameraPermissionsShown) {
-            if (PackageManager.PERMISSION_DENIED == ContextCompat.checkSelfPermission(requireActivity(), Manifest.permission.CAMERA)
-                    || PackageManager.PERMISSION_DENIED == ContextCompat.checkSelfPermission(requireActivity(), android.Manifest.permission.READ_EXTERNAL_STORAGE)) {
-                configuration.cameraPermissionsShown = true
-                ActivityCompat.requestPermissions(requireActivity(),
-                        arrayOf(Manifest.permission.CAMERA, Manifest.permission.READ_EXTERNAL_STORAGE),
-                        PERMISSIONS_REQUEST_CAMERA)
-            }
+        if (ContextCompat.checkSelfPermission(requireActivity(), Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            configuration.cameraPermissionsShown = true
+            requestPermissions(
+                arrayOf(Manifest.permission.CAMERA),
+                PERMISSIONS_REQUEST_CAMERA
+            )
         } else {
             configuration.cameraPermissionsShown = true
+            createCameraList()
         }
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
         when (requestCode) {
             PERMISSIONS_REQUEST_CAMERA -> {
-                // If request is cancelled, the result arrays are empty.
-                if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED && configuration.cameraPermissionsShown) {
+                if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
                     Toast.makeText(requireContext(), R.string.toast_camera_permission_granted, Toast.LENGTH_LONG).show()
                     configuration.cameraEnabled = true
                     cameraPreference?.isChecked = true
+                    createCameraList()
                 } else {
                     Toast.makeText(requireContext(), R.string.toast_camera_permission_denied, Toast.LENGTH_LONG).show()
                     configuration.cameraEnabled = false
@@ -255,7 +254,7 @@ class CameraSettingsFragment : BaseSettingsFragment() {
         startActivity(Intent(c, LiveCameraActivity::class.java))
     }
 
-    override fun onSharedPreferenceChanged(sharedPreferences: SharedPreferences, key: String) {
+    override fun onSharedPreferenceChanged(sharedPreferences: SharedPreferences, key: String?) {
         when (key) {
             PREF_CAMERA_ENABLED -> {
                 val cameraEnabled = cameraPreference?.isChecked

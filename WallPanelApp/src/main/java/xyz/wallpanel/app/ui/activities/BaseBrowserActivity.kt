@@ -17,6 +17,7 @@
 package xyz.wallpanel.app.ui.activities
 
 import android.annotation.SuppressLint
+import android.app.KeyguardManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -30,6 +31,9 @@ import android.view.ViewTreeObserver
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import dagger.android.support.DaggerAppCompatActivity
 import timber.log.Timber
@@ -125,7 +129,44 @@ abstract class BaseBrowserActivity : DaggerAppCompatActivity() {
             } else if (BROADCAST_SCREEN_WAKE_OFF == intent.action && !isFinishing) {
                 hasWakeScreen = false
                 resetInactivityTimer()
-                window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                if (!configuration.appPreventSleep) {
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                }
+            } else if (BROADCAST_ACTION_SCREENSAVER_ON == intent.action && !isFinishing) {
+                forceShowScreenSaver()
+            } else if (BROADCAST_ACTION_SCREENSAVER_OFF == intent.action && !isFinishing) {
+                hideScreenSaver()
+                if (!hasWakeScreen) {
+                    resetInactivityTimer()
+                }
+            } else if (BROADCAST_ACTION_FULLSCREEN == intent.action && !isFinishing) {
+                val enabled = intent.getBooleanExtra(BROADCAST_ACTION_FULLSCREEN, configuration.fullScreen)
+                configuration.fullScreen = enabled
+                applyFullscreenMode()
+            } else if (BROADCAST_ACTION_DARK_THEME == intent.action && !isFinishing) {
+                val enabled = intent.getBooleanExtra(BROADCAST_ACTION_DARK_THEME, configuration.useDarkTheme)
+                configuration.useDarkTheme = enabled
+                if (enabled) setDarkTheme() else setLightTheme()
+            } else if (BROADCAST_ACTION_PREVENT_SLEEP == intent.action && !isFinishing) {
+                val enabled = intent.getBooleanExtra(BROADCAST_ACTION_PREVENT_SLEEP, configuration.appPreventSleep)
+                configuration.appPreventSleep = enabled
+                applyKeepScreenOn(enabled || hasWakeScreen)
+            } else if (BROADCAST_ACTION_ZOOM == intent.action && !isFinishing) {
+                val zoom = intent.getFloatExtra(BROADCAST_ACTION_ZOOM, configuration.testZoomLevel)
+                zoomLevel = zoom
+                configuration.testZoomLevel = zoom
+                applyZoom(zoom)
+            } else if (BROADCAST_ACTION_GO_BACK == intent.action && !isFinishing) {
+                goBack()
+            } else if (BROADCAST_ACTION_GO_FORWARD == intent.action && !isFinishing) {
+                goForward()
+            } else if (BROADCAST_ACTION_BRIGHTNESS_WINDOW == intent.action && !isFinishing) {
+                val brightness = intent.getIntExtra(BROADCAST_ACTION_BRIGHTNESS_WINDOW, -1)
+                if (brightness in 1..255) {
+                    val lp = window.attributes
+                    lp.screenBrightness = brightness / 255f
+                    window.attributes = lp
+                }
             } else if (BROADCAST_ACTION_RELOAD_PAGE == intent.action && !isFinishing) {
                 hideScreenSaver()
             } else if (BROADCAST_SERVICE_STARTED == intent.action && !isFinishing) {
@@ -141,9 +182,19 @@ abstract class BaseBrowserActivity : DaggerAppCompatActivity() {
         displayProgress = configuration.appShowActivity
         zoomLevel = configuration.testZoomLevel
 
-        window.addFlags(WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD)
-        window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED)
-        window.addFlags(WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            setShowWhenLocked(true)
+            setTurnScreenOn(true)
+            val keyguardManager = getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
+            keyguardManager?.requestDismissKeyguard(this, null)
+        } else {
+            @Suppress("DEPRECATION")
+            window.addFlags(
+                WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD
+                    or WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
+                    or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
+            )
+        }
 
         decorView = window.decorView
 
@@ -169,6 +220,15 @@ abstract class BaseBrowserActivity : DaggerAppCompatActivity() {
         filter.addAction(BROADCAST_SCREEN_WAKE)
         filter.addAction(BROADCAST_SCREEN_WAKE_ON)
         filter.addAction(BROADCAST_SCREEN_WAKE_OFF)
+        filter.addAction(BROADCAST_ACTION_SCREENSAVER_ON)
+        filter.addAction(BROADCAST_ACTION_SCREENSAVER_OFF)
+        filter.addAction(BROADCAST_ACTION_FULLSCREEN)
+        filter.addAction(BROADCAST_ACTION_DARK_THEME)
+        filter.addAction(BROADCAST_ACTION_PREVENT_SLEEP)
+        filter.addAction(BROADCAST_ACTION_ZOOM)
+        filter.addAction(BROADCAST_ACTION_GO_BACK)
+        filter.addAction(BROADCAST_ACTION_GO_FORWARD)
+        filter.addAction(BROADCAST_ACTION_BRIGHTNESS_WINDOW)
         filter.addAction(BROADCAST_SERVICE_STARTED)
         val bm = LocalBroadcastManager.getInstance(this)
         bm.registerReceiver(mBroadcastReceiver, filter)
@@ -197,10 +257,14 @@ abstract class BaseBrowserActivity : DaggerAppCompatActivity() {
             decorView?.keepScreenOn = false
         }
         wallPanelService = Intent(this, WallPanelService::class.java)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            startForegroundService(wallPanelService)
-        } else {
-            startService(wallPanelService)
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                startForegroundService(wallPanelService)
+            } else {
+                startService(wallPanelService)
+            }
+        } catch (e: Exception) {
+            Timber.e(e, "Failed to start WallPanelService")
         }
         resetScreenBrightness(false)
     }
@@ -251,19 +315,35 @@ abstract class BaseBrowserActivity : DaggerAppCompatActivity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        val visibility: Int
-        if (hasFocus && configuration.fullScreen) {
-            visibility = (View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                    or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-                    or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                    or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                    or View.SYSTEM_UI_FLAG_FULLSCREEN
-                    or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY)
-            decorView?.systemUiVisibility = visibility
-        } else if (hasFocus) {
-            visibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_VISIBLE
-            decorView?.systemUiVisibility = visibility
+        if (!hasFocus) return
+        applyFullscreenMode()
+    }
+
+    private fun applyFullscreenMode() {
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        if (configuration.fullScreen) {
+            controller.systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller.hide(WindowInsetsCompat.Type.systemBars())
+        } else {
+            controller.show(WindowInsetsCompat.Type.systemBars())
         }
+    }
+
+    private fun applyKeepScreenOn(keepOn: Boolean) {
+        if (keepOn) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            decorView?.keepScreenOn = true
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            decorView?.keepScreenOn = false
+        }
+    }
+
+    private fun broadcastScreensaverState(active: Boolean) {
+        val intent = Intent(WallPanelService.BROADCAST_EVENT_SCREENSAVER_STATE)
+        intent.putExtra(WallPanelService.BROADCAST_EVENT_SCREENSAVER_STATE, active)
+        LocalBroadcastManager.getInstance(applicationContext).sendBroadcast(intent)
     }
 
     internal fun resetScreen() {
@@ -308,9 +388,41 @@ abstract class BaseBrowserActivity : DaggerAppCompatActivity() {
     open fun hideScreenSaver() {
         Timber.d("hideScreenSaver")
         val isScreenSaver = dialogUtils.hideScreenSaverDialog()
-        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        if (!configuration.appPreventSleep && !hasWakeScreen) {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
         if (isScreenSaver) {
             resetScreenBrightness(false)
+            broadcastScreensaverState(false)
+        }
+    }
+
+    open fun forceShowScreenSaver() {
+        if (isFinishing) return
+        inactivityHandler.removeCallbacks(inactivityCallback)
+        val useClock = configuration.hasClockScreenSaver ||
+            (!configuration.webScreenSaver && !configuration.hasScreenSaverWallpaper && !configuration.hasDimScreenSaver)
+        if (configuration.hasDimScreenSaver && !configuration.hasClockScreenSaver && !configuration.webScreenSaver && !configuration.hasScreenSaverWallpaper) {
+            resetScreenBrightness(true)
+            broadcastScreensaverState(true)
+        } else {
+            dialogUtils.showScreenSaver(
+                this@BaseBrowserActivity,
+                {
+                    dialogUtils.hideScreenSaverDialog()
+                    resetScreenBrightness(false)
+                    broadcastScreensaverState(false)
+                    resetInactivityTimer()
+                },
+                configuration.webScreenSaver,
+                configuration.webScreenSaverUrl,
+                configuration.hasScreenSaverWallpaper,
+                useClock,
+                configuration.imageRotation.toLong(),
+                configuration.appPreventSleep
+            )
+            resetScreenBrightness(true)
+            broadcastScreensaverState(true)
         }
     }
 
@@ -322,6 +434,7 @@ abstract class BaseBrowserActivity : DaggerAppCompatActivity() {
         if (configuration.hasDimScreenSaver) {
             inactivityHandler.removeCallbacks(inactivityCallback)
             resetScreenBrightness(true)
+            broadcastScreensaverState(true)
         } else if ((configuration.hasClockScreenSaver
                     || configuration.webScreenSaver
                     || configuration.hasScreenSaverWallpaper
@@ -334,6 +447,7 @@ abstract class BaseBrowserActivity : DaggerAppCompatActivity() {
                 {
                     dialogUtils.hideScreenSaverDialog()
                     resetScreenBrightness(false)
+                    broadcastScreensaverState(false)
                     resetInactivityTimer()
                 },
                 configuration.webScreenSaver,
@@ -344,6 +458,7 @@ abstract class BaseBrowserActivity : DaggerAppCompatActivity() {
                 configuration.appPreventSleep
             )
             resetScreenBrightness(true)
+            broadcastScreensaverState(true)
         }
     }
 
@@ -356,6 +471,9 @@ abstract class BaseBrowserActivity : DaggerAppCompatActivity() {
     protected abstract fun evaluateJavascript(js: String)
     protected abstract fun clearCache()
     protected abstract fun reload()
+    protected abstract fun applyZoom(zoom: Float)
+    protected abstract fun goBack()
+    protected abstract fun goForward()
     protected abstract fun complete()
     protected abstract fun openSettings()
 
@@ -365,6 +483,15 @@ abstract class BaseBrowserActivity : DaggerAppCompatActivity() {
         const val BROADCAST_ACTION_CLEAR_BROWSER_CACHE = "BROADCAST_ACTION_CLEAR_BROWSER_CACHE"
         const val BROADCAST_ACTION_RELOAD_PAGE = "BROADCAST_ACTION_RELOAD_PAGE"
         const val BROADCAST_ACTION_OPEN_SETTINGS = "BROADCAST_ACTION_OPEN_SETTINGS"
+        const val BROADCAST_ACTION_SCREENSAVER_ON = "BROADCAST_ACTION_SCREENSAVER_ON"
+        const val BROADCAST_ACTION_SCREENSAVER_OFF = "BROADCAST_ACTION_SCREENSAVER_OFF"
+        const val BROADCAST_ACTION_FULLSCREEN = "BROADCAST_ACTION_FULLSCREEN"
+        const val BROADCAST_ACTION_DARK_THEME = "BROADCAST_ACTION_DARK_THEME"
+        const val BROADCAST_ACTION_PREVENT_SLEEP = "BROADCAST_ACTION_PREVENT_SLEEP"
+        const val BROADCAST_ACTION_ZOOM = "BROADCAST_ACTION_ZOOM"
+        const val BROADCAST_ACTION_GO_BACK = "BROADCAST_ACTION_GO_BACK"
+        const val BROADCAST_ACTION_GO_FORWARD = "BROADCAST_ACTION_GO_FORWARD"
+        const val BROADCAST_ACTION_BRIGHTNESS_WINDOW = "BROADCAST_ACTION_BRIGHTNESS_WINDOW"
         const val REQUEST_CODE_PERMISSION_AUDIO = 12
         const val REQUEST_CODE_PERMISSION_CAMERA = 13
     }

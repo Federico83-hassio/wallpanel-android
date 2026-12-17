@@ -17,13 +17,10 @@
 package xyz.wallpanel.app.ui.fragments
 
 import android.content.Context
-import android.content.Context.WIFI_SERVICE
-import android.net.wifi.WifiManager
 import android.os.Bundle
 import androidx.preference.SwitchPreference
 import androidx.preference.EditTextPreference
 import androidx.preference.Preference
-import android.text.format.Formatter
 import android.view.Menu
 import android.view.MenuInflater
 import android.view.MenuItem
@@ -32,6 +29,8 @@ import androidx.navigation.Navigation
 import xyz.wallpanel.app.R
 import xyz.wallpanel.app.ui.activities.SettingsActivity
 import dagger.android.support.AndroidSupportInjection
+import java.net.Inet4Address
+import java.net.NetworkInterface
 
 
 class HttpSettingsFragment : BaseSettingsFragment() {
@@ -98,10 +97,29 @@ class HttpSettingsFragment : BaseSettingsFragment() {
         bindPreferenceSummaryToValue(httpMjpegStreamsPreference!!)
         bindPreferenceSummaryToValue(httpPortPreference!!)
 
-        val wm = requireActivity().applicationContext.getSystemService(WIFI_SERVICE) as WifiManager
-        val ip = Formatter.formatIpAddress(wm.connectionInfo.ipAddress)
+        val ip = getLocalIpAddress()
+        val port = configuration.httpPort
 
         val description = findPreference<Preference>(getString(R.string.key_setting_directions)) as Preference
-        description.summary = getString(R.string.pref_mjpeg_streaming_description, ip )
+        description.summary = "Pannello Web & API REST: http://$ip:$port/\nStream MJPEG: http://$ip:$port/camera/stream"
+    }
+
+    private fun getLocalIpAddress(): String {
+        try {
+            val interfaces = NetworkInterface.getNetworkInterfaces()
+            while (interfaces.hasMoreElements()) {
+                val iface = interfaces.nextElement()
+                if (!iface.isUp || iface.isLoopback) continue
+                val addresses = iface.inetAddresses
+                while (addresses.hasMoreElements()) {
+                    val addr = addresses.nextElement()
+                    if (!addr.isLoopbackAddress && addr is Inet4Address) {
+                        return addr.hostAddress.orEmpty()
+                    }
+                }
+            }
+        } catch (_: Exception) {
+        }
+        return "0.0.0.0"
     }
 }

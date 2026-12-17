@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WallPanel — Controllo Remoto</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --card: #1e293b;
+    --card-alt: #263348;
+    --border: #334155;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --accent-hover: #0ea5e9;
+    --ok: #22c55e;
+    --warn: #f59e0b;
+    --danger: #ef4444;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.45;
+  }
+  .wrap {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 18px 16px 48px;
+  }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 18px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  .title-group h1 {
+    margin: 0;
+    font-size: 1.35rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  .subtitle {
+    font-size: 0.85rem;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+  .badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    font-size: 0.8rem;
+    color: var(--text);
+  }
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--muted);
+  }
+  .dot.ok { background: var(--ok); }
+  .dot.warn { background: var(--warn); }
+  .dot.danger { background: var(--danger); }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));
+    gap: 16px;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+  }
+  .card.full { grid-column: 1 / -1; }
+  .card h2 {
+    margin: 0 0 12px;
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--accent);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  label {
+    display: block;
+    font-size: 0.82rem;
+    color: var(--muted);
+    margin-bottom: 5px;
+  }
+  input[type="text"], input[type="url"], input[type="number"], textarea {
+    width: 100%;
+    padding: 9px 11px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text);
+    font-size: 0.9rem;
+    outline: none;
+  }
+  input:focus, textarea:focus { border-color: var(--accent); }
+  textarea { min-height: 68px; resize: vertical; font-family: ui-monospace, monospace; font-size: 0.84rem; }
+
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+  .row > .grow { flex: 1 1 220px; }
+
+  button {
+    border: 1px solid var(--border);
+    background: var(--card-alt);
+    color: var(--text);
+    padding: 8px 13px;
+    border-radius: 8px;
+    font-size: 0.86rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s, transform 0.06s;
+  }
+  button:hover { background: #334155; border-color: #475569; }
+  button:active { transform: scale(0.98); }
+  button.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #082f49;
+    font-weight: 600;
+  }
+  button.primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+  button.success {
+    background: #166534;
+    border-color: #22c55e;
+    color: #dcfce7;
+  }
+  button.danger {
+    background: #7f1d1d;
+    border-color: #ef4444;
+    color: #fee2e2;
+  }
+  button.small { padding: 5px 9px; font-size: 0.78rem; }
+
+  .presets {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: 10px;
+    margin-top: 12px;
+  }
+  .preset {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    transition: border-color 0.15s;
+  }
+  .preset.active {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px var(--accent) inset;
+  }
+  .preset-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+  }
+  .preset-name {
+    font-weight: 600;
+    font-size: 0.9rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .preset-url {
+    font-size: 0.76rem;
+    color: var(--muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .slider-row {
+    margin-bottom: 14px;
+  }
+  .slider-head {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.85rem;
+    margin-bottom: 4px;
+  }
+  .slider-val { color: var(--accent); font-weight: 600; }
+  input[type="range"] {
+    width: 100%;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+
+  .toggles {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .toggle-btn {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 9px 11px;
+    border-radius: 9px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    font-size: 0.83rem;
+    cursor: pointer;
+  }
+  .toggle-btn.on {
+    border-color: var(--ok);
+    background: rgba(34, 197, 94, 0.12);
+  }
+  .pill {
+    font-size: 0.72rem;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: var(--border);
+    color: var(--text);
+    font-weight: 600;
+  }
+  .toggle-btn.on .pill { background: var(--ok); color: #052e16; }
+
+  .check-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: 8px;
+    margin: 10px 0 14px;
+  }
+  .check-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 0.84rem;
+    cursor: pointer;
+  }
+  .check-item input { width: auto; accent-color: var(--accent); }
+
+  .field { margin-bottom: 11px; }
+  .current-url-box {
+    font-size: 0.8rem;
+    color: var(--muted);
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 7px 10px;
+    margin-bottom: 10px;
+    word-break: break-all;
+  }
+  .current-url-box strong { color: var(--text); }
+
+  details {
+    margin-top: 16px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 12px 16px;
+  }
+  summary {
+    cursor: pointer;
+    font-weight: 600;
+    color: var(--accent);
+    font-size: 0.92rem;
+  }
+  pre {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    overflow-x: auto;
+    font-size: 0.78rem;
+    color: #cbd5e1;
+  }
+
+  #toast {
+    position: fixed;
+    right: 18px;
+    bottom: 18px;
+    background: #0f172a;
+    border: 1px solid var(--accent);
+    color: var(--text);
+    padding: 10px 14px;
+    border-radius: 10px;
+    font-size: 0.86rem;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
+    opacity: 0;
+    transform: translateY(8px);
+    transition: opacity 0.2s, transform 0.2s;
+    pointer-events: none;
+    z-index: 999;
+  }
+  #toast.show { opacity: 1; transform: translateY(0); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="title-group">
+      <h1>WallPanel — Controllo Remoto</h1>
+      <div class="subtitle" id="deviceSubtitle">Connessione al tablet in corso...</div>
+    </div>
+    <div class="badges">
+      <span class="badge"><span class="dot" id="dotScreen"></span><span id="lblScreen">Schermo: --</span></span>
+      <span class="badge"><span class="dot" id="dotBattery"></span><span id="lblBattery">Batteria: --</span></span>
+      <span class="badge"><span class="dot" id="dotMqtt"></span><span id="lblMqtt">MQTT: --</span></span>
+      <span class="badge" id="lblWifi">Wi-Fi: --</span>
+      <button class="small" onclick="refreshAll()">Aggiorna</button>
+    </div>
+  </header>
+
+  <div class="grid">
+    <!-- PLANCE & URL -->
+    <section class="card full">
+      <h2>
+        <span>Plance &amp; Cambio URL</span>
+        <span class="row">
+          <button class="small" onclick="sendCmd({goBack:true})">&#8592; Indietro</button>
+          <button class="small" onclick="sendCmd({goForward:true})">Avanti &#8594;</button>
+          <button class="small" onclick="sendCmd({reload:true})">&#8635; Ricarica</button>
+          <button class="small" onclick="sendCmd({relaunch:true})">&#8962; Home</button>
+          <button class="small" onclick="sendCmd({clearCache:true})">Svuota cache</button>
+          <button class="small" onclick="sendCmd({settings:true})">&#9881; Impostazioni tablet</button>
+        </span>
+      </h2>
+
+      <div class="current-url-box">
+        <strong>URL attiva:</strong> <span id="lblCurrentUrl">--</span><br>
+        <strong>Home di avvio:</strong> <span id="lblLaunchUrl">--</span>
+      </div>
+
+      <div class="row" style="margin-bottom: 12px;">
+        <div class="grow">
+          <input type="url" id="inputUrl" placeholder="http://homeassistant.local:8123/lovelace/0">
+        </div>
+        <button class="primary" onclick="openUrlNow()">Apri ora</button>
+        <button class="success" onclick="setHomeUrl()">Imposta come Home</button>
+      </div>
+
+      <label>Plance salvate (sincronizzate anche con Home Assistant come <code>select.dashboard_preset</code>)</label>
+      <div class="presets" id="presetsGrid"></div>
+
+      <div style="margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border);">
+        <label>Aggiungi nuova plancia ai preset</label>
+        <div class="row">
+          <input type="text" id="newPresetName" placeholder="Nome (es. Clima, Telecamere, Energia)" style="flex: 1 1 180px;">
+          <input type="url" id="newPresetUrl" placeholder="URL della plancia" style="flex: 2 1 280px;">
+          <button class="small" onclick="fillCurrentPresetUrl()">Usa URL attuale</button>
+          <button class="primary" onclick="addPreset()">+ Aggiungi</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- DISPLAY & AUDIO -->
+    <section class="card">
+      <h2>Display &amp; Audio</h2>
+
+      <div class="slider-row">
+        <div class="slider-head">
+          <span>Luminosità schermo</span>
+          <span class="slider-val" id="valBrightness">--</span>
+        </div>
+        <input type="range" id="rangeBrightness" min="1" max="255" value="150"
+               oninput="document.getElementById('valBrightness').textContent=this.value"
+               onchange="sendCmd({brightness: parseInt(this.value, 10)})">
+      </div>
+
+      <div class="slider-row">
+        <div class="slider-head">
+          <span>Volume multimediale</span>
+          <span class="slider-val" id="valVolume">--</span>
+        </div>
+        <input type="range" id="rangeVolume" min="0" max="100" step="5" value="50"
+               oninput="document.getElementById('valVolume').textContent=this.value + '%'"
+               onchange="sendCmd({volume: parseInt(this.value, 10)})">
+      </div>
+
+      <div class="slider-row">
+        <div class="slider-head">
+          <span>Zoom pagina WebView</span>
+          <span class="slider-val" id="valZoom">100%</span>
+        </div>
+        <input type="range" id="rangeZoom" min="50" max="200" step="10" value="100"
+               oninput="document.getElementById('valZoom').textContent=this.value + '%'"
+               onchange="sendCmd({zoom: parseInt(this.value, 10)})">
+      </div>
+
+      <div class="toggles">
+        <button class="toggle-btn" id="tglWake" onclick="toggleState('wake')">
+          <span>Sveglia schermo</span><span class="pill">OFF</span>
+        </button>
+        <button class="toggle-btn" id="tglScreensaver" onclick="toggleState('screensaver')">
+          <span>Screensaver</span><span class="pill">OFF</span>
+        </button>
+        <button class="toggle-btn" id="tglPreventSleep" onclick="toggleState('preventSleep')">
+          <span>Sempre acceso</span><span class="pill">OFF</span>
+        </button>
+        <button class="toggle-btn" id="tglFullscreen" onclick="toggleState('fullscreen')">
+          <span>Fullscreen</span><span class="pill">OFF</span>
+        </button>
+        <button class="toggle-btn" id="tglDarkTheme" onclick="toggleState('darkTheme')">
+          <span>Tema scuro</span><span class="pill">OFF</span>
+        </button>
+        <button class="toggle-btn" id="tglCamera" onclick="toggleState('camera')">
+          <span>Fotocamera</span><span class="pill">OFF</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- COMUNICAZIONE & AZIONI -->
+    <section class="card">
+      <h2>Comunicazione &amp; Azioni rapide</h2>
+
+      <div class="field">
+        <label>Sintesi vocale (TTS)</label>
+        <div class="row">
+          <input type="text" id="inputSpeak" class="grow" placeholder="Es. È suonato il campanello">
+          <button class="primary" onclick="sendTextCmd('speak', 'inputSpeak')">Parla</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Messaggio Popup (Alert sullo schermo)</label>
+        <div class="row">
+          <input type="text" id="inputAlert" class="grow" placeholder="Testo avviso popup">
+          <button class="primary" onclick="sendTextCmd('alert', 'inputAlert')">Mostra</button>
+          <button onclick="sendCmd({clearAlert:true})">Chiudi</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Notifica breve (Toast)</label>
+        <div class="row">
+          <input type="text" id="inputToast" class="grow" placeholder="Testo toast rapido">
+          <button onclick="sendTextCmd('toast', 'inputToast')">Invia</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Avvia App esterna (nome pacchetto Android)</label>
+        <div class="row">
+          <input type="text" id="inputApp" class="grow" placeholder="es. io.homeassistant.companion.android">
+          <button onclick="sendTextCmd('launchApp', 'inputApp')">Avvia</button>
+        </div>
+      </div>
+
+      <div class="field" style="margin-bottom:0;">
+        <label>Esegui JavaScript nella plancia</label>
+        <textarea id="inputJs" placeholder="document.location.reload()"></textarea>
+        <div class="row" style="margin-top:6px; justify-content:flex-end;">
+          <button onclick="sendTextCmd('eval', 'inputJs')">Esegui JS</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- IMPOSTAZIONI REMOTE -->
+    <section class="card full">
+      <h2>
+        <span>Impostazioni Remote</span>
+        <button class="primary small" onclick="saveSettings()">Salva impostazioni</button>
+      </h2>
+
+      <div class="row">
+        <div class="field grow">
+          <label>Timeout inattività screensaver (secondi)</label>
+          <input type="number" id="setInactivitySec" min="5" max="86400" value="300">
+        </div>
+        <div class="field grow">
+          <label>Riduzione luminosità screensaver (%)</label>
+          <input type="number" id="setDimValue" min="0" max="99" value="25">
+        </div>
+        <div class="field grow">
+          <label>Nome dispositivo Home Assistant (MQTT Discovery)</label>
+          <input type="text" id="setHaName" placeholder="WallPanel Mi Pad 5">
+        </div>
+      </div>
+
+      <div class="field">
+        <label>URL Screensaver Web (se attivo)</label>
+        <input type="url" id="setWebScreensaverUrl" placeholder="https://...">
+      </div>
+
+      <div class="check-grid">
+        <label class="check-item"><input type="checkbox" id="chkClockSaver"> Screensaver Orologio</label>
+        <label class="check-item"><input type="checkbox" id="chkDimSaver"> Screensaver Dim (abbassa luce)</label>
+        <label class="check-item"><input type="checkbox" id="chkWebSaver"> Screensaver Pagina Web</label>
+        <label class="check-item"><input type="checkbox" id="chkUseBright"> Controllo luminosità di sistema</label>
+        <label class="check-item"><input type="checkbox" id="chkRefresh"> Pull-to-refresh abilitato</label>
+        <label class="check-item"><input type="checkbox" id="chkRefreshDisc"> Ricarica su riconnessione Wi-Fi</label>
+        <label class="check-item"><input type="checkbox" id="chkIgnoreSsl"> Ignora errori SSL</label>
+      </div>
+    </section>
+  </div>
+
+  <details>
+    <summary>Riferimento rapido API REST &amp; Home Assistant</summary>
+    <p style="font-size:0.84rem; color:var(--muted);">
+      Tutte le chiamate REST sono disponibili su <code id="apiBaseUrl">http://&lt;ip&gt;:2971</code>. Con <strong>MQTT Discovery</strong> attivo nelle impostazioni MQTT, Home Assistant crea automaticamente entità native (<code>text</code>, <code>select</code> per le plance, <code>number</code>, <code>switch</code>, <code>button</code>, <code>sensor</code>, <code>binary_sensor</code>).
+    </p>
+    <pre id="apiExamples"></pre>
+  </details>
+</div>
+
+<div id="toast"></div>
+
+<script>
+let currentState = {};
+let dashboards = [];
+
+function showToast(msg, isError) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.style.borderColor = isError ? '#ef4444' : '#38bdf8';
+  el.classList.add('show');
+  clearTimeout(showToast._t);
+  showToast._t = setTimeout(() => el.classList.remove('show'), 2600);
+}
+
+function setToggle(id, on) {
+  const btn = document.getElementById(id);
+  if (!btn) return;
+  btn.classList.toggle('on', !!on);
+  btn.querySelector('.pill').textContent = on ? 'ON' : 'OFF';
+}
+
+function renderState(s) {
+  currentState = s || {};
+  const model = s.model || 'Tablet';
+  const ip = s.ipAddress || location.hostname;
+  const ver = s.appVersion || '';
+  document.getElementById('deviceSubtitle').textContent =
+    `${model} • ${ip}:${location.port || 2971}${ver ? ' • v' + ver : ''}`;
+
+  const dotScreen = document.getElementById('dotScreen');
+  dotScreen.className = 'dot ' + (s.screenOn ? (s.screensaver ? 'warn' : 'ok') : 'danger');
+  document.getElementById('lblScreen').textContent =
+    s.screenOn ? (s.screensaver ? 'Screensaver' : 'Schermo ON') : 'Schermo OFF';
+
+  const dotBat = document.getElementById('dotBattery');
+  const bat = typeof s.battery === 'number' && s.battery >= 0 ? s.battery : null;
+  dotBat.className = 'dot ' + (bat === null ? '' : (bat > 25 ? 'ok' : 'danger'));
+  document.getElementById('lblBattery').textContent =
+    bat === null ? 'Batteria: --' : `Batteria: ${bat}%${s.charging ? ' ⚡' : ''}`;
+
+  const dotMqtt = document.getElementById('dotMqtt');
+  dotMqtt.className = 'dot ' + (s.mqttConnected ? 'ok' : 'warn');
+  document.getElementById('lblMqtt').textContent = s.mqttConnected ? 'MQTT: OK' : 'MQTT: OFF';
+
+  document.getElementById('lblWifi').textContent =
+    (typeof s.wifiRssi === 'number' && s.wifiRssi > -120) ? `Wi-Fi: ${s.wifiRssi} dBm` : 'Wi-Fi: --';
+
+  document.getElementById('lblCurrentUrl').textContent = s.currentUrl || '--';
+  document.getElementById('lblLaunchUrl').textContent = s.launchUrl || '--';
+
+  const urlInput = document.getElementById('inputUrl');
+  if (document.activeElement !== urlInput && !urlInput.value) {
+    urlInput.value = s.currentUrl || s.launchUrl || '';
+  }
+
+  if (typeof s.brightness === 'number') {
+    const rb = document.getElementById('rangeBrightness');
+    if (document.activeElement !== rb) rb.value = Math.max(1, Math.min(255, s.brightness));
+    document.getElementById('valBrightness').textContent = s.brightness;
+  }
+  if (typeof s.volume === 'number') {
+    const rv = document.getElementById('rangeVolume');
+    if (document.activeElement !== rv) rv.value = s.volume;
+    document.getElementById('valVolume').textContent = s.volume + '%';
+  }
+  if (typeof s.zoom === 'number') {
+    const rz = document.getElementById('rangeZoom');
+    if (document.activeElement !== rz) rz.value = Math.max(50, Math.min(200, s.zoom));
+    document.getElementById('valZoom').textContent = s.zoom + '%';
+  }
+
+  setToggle('tglWake', s.wake);
+  setToggle('tglScreensaver', s.screensaver);
+  setToggle('tglPreventSleep', s.preventSleep);
+  setToggle('tglFullscreen', s.fullscreen);
+  setToggle('tglDarkTheme', s.darkTheme);
+  setToggle('tglCamera', s.camera);
+
+  if (Array.isArray(s.dashboards)) {
+    dashboards = s.dashboards;
+    renderPresets();
+  }
+}
+
+function escapeHtml(str) {
+  return String(str || '').replace(/[&<>"']/g, c => ({
+    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+  }[c]));
+}
+
+function renderPresets() {
+  const grid = document.getElementById('presetsGrid');
+  const activeUrl = (currentState.currentUrl || '').trim().toLowerCase();
+  const homeUrl = (currentState.launchUrl || '').trim();
+
+  let html = `
+    <div class="preset ${activeUrl === homeUrl.toLowerCase() ? 'active' : ''}">
+      <div class="preset-head">
+        <span class="preset-name">&#8962; Home (Avvio)</span>
+      </div>
+      <div class="preset-url" title="${escapeHtml(homeUrl)}">${escapeHtml(homeUrl || 'Non configurata')}</div>
+      <div class="row">
+        <button class="primary small" onclick="sendCmd({relaunch:true})">Apri Home</button>
+      </div>
+    </div>
+  `;
+
+  dashboards.forEach((d, idx) => {
+    const isActive = activeUrl && d.url && activeUrl === d.url.trim().toLowerCase();
+    html += `
+      <div class="preset ${isActive ? 'active' : ''}">
+        <div class="preset-head">
+          <span class="preset-name" title="${escapeHtml(d.name)}">${escapeHtml(d.name)}</span>
+          <button class="danger small" title="Rimuovi" onclick="deletePreset(${idx})">&times;</button>
+        </div>
+        <div class="preset-url" title="${escapeHtml(d.url)}">${escapeHtml(d.url)}</div>
+        <div class="row">
+          <button class="primary small" onclick="openPreset(${idx})">Apri</button>
+          <button class="small" onclick="setPresetAsHome(${idx})">Imposta Home</button>
+        </div>
+      </div>
+    `;
+  });
+
+  grid.innerHTML = html;
+}
+
+async function sendCmd(payload) {
+  try {
+    const res = await fetch('/api/command', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (data.state) {
+      data.state.dashboards = dashboards;
+      renderState(data.state);
+    }
+    showToast(data.result ? 'Comando eseguito' : 'Comando fallito', !data.result);
+  } catch (e) {
+    showToast('Errore di connessione al tablet', true);
+  }
+}
+
+function toggleState(key) {
+  const next = !currentState[key];
+  sendCmd({ [key]: next });
+}
+
+function openUrlNow() {
+  const url = document.getElementById('inputUrl').value.trim();
+  if (!url) return showToast('Inserisci una URL valida', true);
+  sendCmd({ url });
+}
+
+function setHomeUrl() {
+  const url = document.getElementById('inputUrl').value.trim();
+  if (!url) return showToast('Inserisci una URL valida', true);
+  sendCmd({ launchUrl: url });
+}
+
+function openPreset(idx) {
+  const d = dashboards[idx];
+  if (!d) return;
+  document.getElementById('inputUrl').value = d.url;
+  sendCmd({ url: d.url });
+}
+
+function setPresetAsHome(idx) {
+  const d = dashboards[idx];
+  if (!d) return;
+  sendCmd({ launchUrl: d.url });
+}
+
+function fillCurrentPresetUrl() {
+  document.getElementById('newPresetUrl').value =
+    currentState.currentUrl || document.getElementById('inputUrl').value || '';
+}
+
+async function persistPresets(nextList) {
+  try {
+    const res = await fetch('/api/dashboards', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ dashboards: nextList })
+    });
+    const data = await res.json();
+    if (data.result) {
+      dashboards = data.dashboards || [];
+      renderPresets();
+      showToast('Plance salvate e sincronizzate');
+    } else {
+      showToast('Errore salvataggio plance', true);
+    }
+  } catch (e) {
+    showToast('Errore di rete', true);
+  }
+}
+
+function addPreset() {
+  const name = document.getElementById('newPresetName').value.trim();
+  const url = document.getElementById('newPresetUrl').value.trim();
+  if (!name || !url) return showToast('Inserisci sia il nome sia la URL', true);
+  const next = [...dashboards.filter(d => d.name.toLowerCase() !== name.toLowerCase()), { name, url }];
+  document.getElementById('newPresetName').value = '';
+  document.getElementById('newPresetUrl').value = '';
+  persistPresets(next);
+}
+
+function deletePreset(idx) {
+  const next = dashboards.filter((_, i) => i !== idx);
+  persistPresets(next);
+}
+
+function sendTextCmd(key, inputId) {
+  const val = document.getElementById(inputId).value.trim();
+  if (!val) return showToast('Inserisci un testo', true);
+  sendCmd({ [key]: val });
+}
+
+async function loadState() {
+  try {
+    const res = await fetch('/api/state');
+    const data = await res.json();
+    renderState(data);
+  } catch (e) {
+    document.getElementById('deviceSubtitle').textContent = 'Tablet non raggiungibile';
+  }
+}
+
+async function loadSettings() {
+  try {
+    const res = await fetch('/api/settings');
+    const st = await res.json();
+    document.getElementById('setInactivitySec').value = Math.round((st.inactivityTime || 30000) / 1000);
+    document.getElementById('setDimValue').value = st.screenSaverDimValue ?? 25;
+    document.getElementById('setHaName').value = st.mqttDiscoveryDeviceName || '';
+    document.getElementById('setWebScreensaverUrl').value = st.webScreenSaverUrl || '';
+    document.getElementById('chkClockSaver').checked = !!st.hasClockScreenSaver;
+    document.getElementById('chkDimSaver').checked = !!st.hasDimScreenSaver;
+    document.getElementById('chkWebSaver').checked = !!st.webScreenSaver;
+    document.getElementById('chkUseBright').checked = !!st.useScreenBrightness;
+    document.getElementById('chkRefresh').checked = !!st.browserRefresh;
+    document.getElementById('chkRefreshDisc').checked = !!st.browserRefreshDisconnect;
+    document.getElementById('chkIgnoreSsl').checked = !!st.ignoreSSLErrors;
+  } catch (e) {}
+}
+
+async function saveSettings() {
+  const sec = Math.max(5, parseInt(document.getElementById('setInactivitySec').value, 10) || 60);
+  const payload = {
+    inactivityTime: sec * 1000,
+    screenSaverDimValue: Math.max(0, Math.min(99, parseInt(document.getElementById('setDimValue').value, 10) || 0)),
+    mqttDiscoveryDeviceName: document.getElementById('setHaName').value.trim(),
+    webScreenSaverUrl: document.getElementById('setWebScreensaverUrl').value.trim(),
+    hasClockScreenSaver: document.getElementById('chkClockSaver').checked,
+    hasDimScreenSaver: document.getElementById('chkDimSaver').checked,
+    webScreenSaver: document.getElementById('chkWebSaver').checked,
+    useScreenBrightness: document.getElementById('chkUseBright').checked,
+    browserRefresh: document.getElementById('chkRefresh').checked,
+    browserRefreshDisconnect: document.getElementById('chkRefreshDisc').checked,
+    ignoreSSLErrors: document.getElementById('chkIgnoreSsl').checked
+  };
+  try {
+    const res = await fetch('/api/settings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (data.state) {
+      data.state.dashboards = dashboards;
+      renderState(data.state);
+    }
+    showToast(data.result ? 'Impostazioni salvate' : 'Errore salvataggio', !data.result);
+  } catch (e) {
+    showToast('Errore di rete', true);
+  }
+}
+
+function updateApiDocs() {
+  const base = location.origin;
+  document.getElementById('apiBaseUrl').textContent = base;
+  document.getElementById('apiExamples').textContent =
+`# Leggi stato completo del tablet
+curl ${base}/api/state
+
+# Cambia URL temporaneamente (per provare un'altra plancia)
+curl -X POST ${base}/api/command -H "Content-Type: application/json" \\
+  -d '{"url": "http://homeassistant.local:8123/lovelace/camera"}'
+
+# Cambia e salva la Home URL di avvio
+curl -X POST ${base}/api/command -H "Content-Type: application/json" \\
+  -d '{"launchUrl": "http://homeassistant.local:8123/lovelace/principale"}'
+
+# Passa a una plancia salvata nei preset (per nome o indice)
+curl -X POST ${base}/api/command -H "Content-Type: application/json" \\
+  -d '{"dashboard": "Telecamere"}'
+
+# Controllo multiplo (luminosità, volume, screensaver, TTS, alert)
+curl -X POST ${base}/api/command -H "Content-Type: application/json" \\
+  -d '{"brightness": 180, "volume": 60, "screensaver": false, "speak": "Benvenuto a casa"}'
+
+# Leggi / modifica impostazioni remote
+curl ${base}/api/settings
+curl -X POST ${base}/api/settings -H "Content-Type: application/json" \\
+  -d '{"fullScreen": true, "useDarkTheme": true, "appPreventSleep": true}'`;
+}
+
+function refreshAll() {
+  loadState();
+  loadSettings();
+}
+
+updateApiDocs();
+refreshAll();
+setInterval(loadState, 5000);
+</script>
+</body>
+</html>

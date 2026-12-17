@@ -157,7 +157,7 @@ constructor(private val context: Context){
         Timber.d("startSensorReadings")
         if(mSensorManager != null) {
             for (sensor in mSensorList) {
-                mSensorManager.registerListener(sensorListener, sensor, 1000)
+                mSensorManager.registerListener(sensorListener, sensor, SensorManager.SENSOR_DELAY_NORMAL)
             }
         }
     }

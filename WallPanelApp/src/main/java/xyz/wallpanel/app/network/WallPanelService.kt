@@ -24,11 +24,14 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
 import android.hardware.display.DisplayManager
+import android.media.AudioManager
 import android.media.MediaPlayer
 import android.net.wifi.WifiManager
 import android.os.*
 import android.view.Display
+import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.Observer
@@ -38,28 +41,50 @@ import com.koushikdutta.async.ByteBufferList
 import com.koushikdutta.async.http.body.JSONObjectBody
 import com.koushikdutta.async.http.body.StringBody
 import com.koushikdutta.async.http.server.AsyncHttpServer
+import com.koushikdutta.async.http.server.AsyncHttpServerRequest
 import com.koushikdutta.async.http.server.AsyncHttpServerResponse
 import com.koushikdutta.async.util.Charsets
 import dagger.android.AndroidInjection
+import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 import timber.log.Timber
 import xyz.wallpanel.app.R
 import xyz.wallpanel.app.modules.*
 import xyz.wallpanel.app.persistence.Configuration
+import xyz.wallpanel.app.ui.activities.BaseBrowserActivity.Companion.BROADCAST_ACTION_BRIGHTNESS_WINDOW
 import xyz.wallpanel.app.ui.activities.BaseBrowserActivity.Companion.BROADCAST_ACTION_CLEAR_BROWSER_CACHE
+import xyz.wallpanel.app.ui.activities.BaseBrowserActivity.Companion.BROADCAST_ACTION_DARK_THEME
+import xyz.wallpanel.app.ui.activities.BaseBrowserActivity.Companion.BROADCAST_ACTION_FULLSCREEN
+import xyz.wallpanel.app.ui.activities.BaseBrowserActivity.Companion.BROADCAST_ACTION_GO_BACK
+import xyz.wallpanel.app.ui.activities.BaseBrowserActivity.Companion.BROADCAST_ACTION_GO_FORWARD
 import xyz.wallpanel.app.ui.activities.BaseBrowserActivity.Companion.BROADCAST_ACTION_JS_EXEC
 import xyz.wallpanel.app.ui.activities.BaseBrowserActivity.Companion.BROADCAST_ACTION_LOAD_URL
 import xyz.wallpanel.app.ui.activities.BaseBrowserActivity.Companion.BROADCAST_ACTION_OPEN_SETTINGS
+import xyz.wallpanel.app.ui.activities.BaseBrowserActivity.Companion.BROADCAST_ACTION_PREVENT_SLEEP
 import xyz.wallpanel.app.ui.activities.BaseBrowserActivity.Companion.BROADCAST_ACTION_RELOAD_PAGE
+import xyz.wallpanel.app.ui.activities.BaseBrowserActivity.Companion.BROADCAST_ACTION_SCREENSAVER_OFF
+import xyz.wallpanel.app.ui.activities.BaseBrowserActivity.Companion.BROADCAST_ACTION_SCREENSAVER_ON
+import xyz.wallpanel.app.ui.activities.BaseBrowserActivity.Companion.BROADCAST_ACTION_ZOOM
 import xyz.wallpanel.app.utils.MqttUtils
+import xyz.wallpanel.app.utils.MqttUtils.Companion.COMMAND_ALERT
 import xyz.wallpanel.app.utils.MqttUtils.Companion.COMMAND_AUDIO
 import xyz.wallpanel.app.utils.MqttUtils.Companion.COMMAND_BRIGHTNESS
 import xyz.wallpanel.app.utils.MqttUtils.Companion.COMMAND_CAMERA
+import xyz.wallpanel.app.utils.MqttUtils.Companion.COMMAND_CLEAR_ALERT
 import xyz.wallpanel.app.utils.MqttUtils.Companion.COMMAND_CLEAR_CACHE
+import xyz.wallpanel.app.utils.MqttUtils.Companion.COMMAND_DARK_THEME
+import xyz.wallpanel.app.utils.MqttUtils.Companion.COMMAND_DASHBOARD
 import xyz.wallpanel.app.utils.MqttUtils.Companion.COMMAND_EVAL
+import xyz.wallpanel.app.utils.MqttUtils.Companion.COMMAND_FULLSCREEN
+import xyz.wallpanel.app.utils.MqttUtils.Companion.COMMAND_GO_BACK
+import xyz.wallpanel.app.utils.MqttUtils.Companion.COMMAND_GO_FORWARD
+import xyz.wallpanel.app.utils.MqttUtils.Companion.COMMAND_LAUNCH_APP
+import xyz.wallpanel.app.utils.MqttUtils.Companion.COMMAND_LAUNCH_URL
+import xyz.wallpanel.app.utils.MqttUtils.Companion.COMMAND_PREVENT_SLEEP
 import xyz.wallpanel.app.utils.MqttUtils.Companion.COMMAND_RELAUNCH
 import xyz.wallpanel.app.utils.MqttUtils.Companion.COMMAND_RELOAD
+import xyz.wallpanel.app.utils.MqttUtils.Companion.COMMAND_SCREENSAVER
 import xyz.wallpanel.app.utils.MqttUtils.Companion.COMMAND_SENSOR
 import xyz.wallpanel.app.utils.MqttUtils.Companion.COMMAND_SENSOR_FACE
 import xyz.wallpanel.app.utils.MqttUtils.Companion.COMMAND_SENSOR_MOTION
@@ -67,14 +92,18 @@ import xyz.wallpanel.app.utils.MqttUtils.Companion.COMMAND_SENSOR_QR_CODE
 import xyz.wallpanel.app.utils.MqttUtils.Companion.COMMAND_SETTINGS
 import xyz.wallpanel.app.utils.MqttUtils.Companion.COMMAND_SPEAK
 import xyz.wallpanel.app.utils.MqttUtils.Companion.COMMAND_STATE
+import xyz.wallpanel.app.utils.MqttUtils.Companion.COMMAND_TOAST
 import xyz.wallpanel.app.utils.MqttUtils.Companion.COMMAND_URL
 import xyz.wallpanel.app.utils.MqttUtils.Companion.COMMAND_VOLUME
 import xyz.wallpanel.app.utils.MqttUtils.Companion.COMMAND_WAKE
 import xyz.wallpanel.app.utils.MqttUtils.Companion.COMMAND_WAKETIME
+import xyz.wallpanel.app.utils.MqttUtils.Companion.COMMAND_ZOOM
 import xyz.wallpanel.app.utils.MqttUtils.Companion.VALUE
 import xyz.wallpanel.app.utils.NotificationUtils
 import xyz.wallpanel.app.utils.ScreenUtils
 import java.io.IOException
+import java.net.Inet4Address
+import java.net.NetworkInterface
 import java.nio.ByteBuffer
 import java.util.*
 import java.util.concurrent.atomic.AtomicBoolean
@@ -124,7 +153,11 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
     private var localBroadCastManager: LocalBroadcastManager? = null
     private var mqttAlertMessageShown = false
     private var mqttConnecting = false
+    private var mqttConnected = false
     private var mqttInitConnection = AtomicBoolean(true)
+    private var screensaverActive = false
+    private var wakeActive = false
+    private var systemScreenReceiverRegistered = false
 
     private val restartMqttRunnable = Runnable {
         clearAlertMessage() // clear any dialogs
@@ -162,13 +195,18 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
         val wifiManager = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
         wifiLock = wifiManager.createWifiLock(WifiManager.WIFI_MODE_FULL, "wallPanel:wifiLock")
 
-        // Some Amazon devices are not seeing this permission so we are trying to check
+        // Some devices/HyperOS restrict deprecated keyguardLock; guard safely
         val permission = "android.permission.DISABLE_KEYGUARD"
         val checkSelfPermission = ContextCompat.checkSelfPermission(this@WallPanelService, permission)
         if (checkSelfPermission == PackageManager.PERMISSION_GRANTED) {
-            val keyguardManager = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
-            keyguardLock = keyguardManager.newKeyguardLock("ALARM_KEYBOARD_LOCK_TAG")
-            keyguardLock!!.disableKeyguard()
+            try {
+                @Suppress("DEPRECATION")
+                val keyguardManager = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+                keyguardLock = keyguardManager.newKeyguardLock("ALARM_KEYBOARD_LOCK_TAG")
+                keyguardLock?.disableKeyguard()
+            } catch (ex: Exception) {
+                Timber.w(ex, "Disabling keyguard not supported on this OS")
+            }
         }
 
         this.appLaunchUrl = configuration.appLaunchUrl
@@ -184,21 +222,44 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
         val filter = IntentFilter()
         filter.addAction(BROADCAST_EVENT_URL_CHANGE)
         filter.addAction(BROADCAST_EVENT_SCREEN_TOUCH)
-        filter.addAction(Intent.ACTION_SCREEN_ON)
-        filter.addAction(Intent.ACTION_SCREEN_OFF)
-        filter.addAction(Intent.ACTION_USER_PRESENT)
+        filter.addAction(BROADCAST_EVENT_SCREENSAVER_STATE)
         localBroadCastManager = LocalBroadcastManager.getInstance(this)
         localBroadCastManager?.registerReceiver(mBroadcastReceiver, filter)
+
+        val screenFilter = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_USER_PRESENT)
+        }
+        try {
+            ContextCompat.registerReceiver(
+                this,
+                screenStateReceiver,
+                screenFilter,
+                ContextCompat.RECEIVER_NOT_EXPORTED
+            )
+            systemScreenReceiverRegistered = true
+        } catch (e: Exception) {
+            Timber.w(e, "Failed to register system screen receiver")
+        }
     }
 
     override fun onDestroy() {
         super.onDestroy()
+        mqttConnected = false
         mqttModule?.let {
             it.pause()
             mqttModule = null
         }
         if (localBroadCastManager != null) {
             localBroadCastManager?.unregisterReceiver(mBroadcastReceiver)
+        }
+        if (systemScreenReceiverRegistered) {
+            try {
+                unregisterReceiver(screenStateReceiver)
+            } catch (_: Exception) {
+            }
+            systemScreenReceiverRegistered = false
         }
         cameraReader?.stopCamera()
         sensorReader.stopReadings()
@@ -228,25 +289,231 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
             return false
         }
 
+    private fun getAppVersionName(): String {
+        return try {
+            val pInfo: PackageInfo =
+                applicationContext.packageManager.getPackageInfo(applicationContext.packageName, 0)
+            pInfo.versionName.orEmpty()
+        } catch (_: Exception) {
+            ""
+        }
+    }
+
+    private fun getSystemVolumePercent(): Int {
+        return try {
+            val audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            val max = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+            if (max <= 0) 0 else ((audioManager.getStreamVolume(AudioManager.STREAM_MUSIC) * 100f) / max).toInt()
+        } catch (_: Exception) {
+            0
+        }
+    }
+
+    private fun getLocalIpAddress(): String {
+        try {
+            val interfaces = NetworkInterface.getNetworkInterfaces()
+            while (interfaces.hasMoreElements()) {
+                val iface = interfaces.nextElement()
+                if (!iface.isUp || iface.isLoopback) continue
+                val addresses = iface.inetAddresses
+                while (addresses.hasMoreElements()) {
+                    val addr = addresses.nextElement()
+                    if (!addr.isLoopbackAddress && addr is Inet4Address) {
+                        return addr.hostAddress.orEmpty()
+                    }
+                }
+            }
+        } catch (_: Exception) {
+        }
+        return ""
+    }
+
+    @Suppress("DEPRECATION")
+    private fun getWifiRssi(): Int {
+        return try {
+            val wifiManager = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+            wifiManager.connectionInfo?.rssi ?: -127
+        } catch (_: Exception) {
+            -127
+        }
+    }
+
+    private fun getBatterySnapshot(): Pair<Int, Boolean> {
+        return try {
+            val batteryStatus = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+            val level = batteryStatus?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+            val scale = batteryStatus?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100
+            val pct = if (level >= 0 && scale > 0) (level * 100) / scale else -1
+            val status = batteryStatus?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
+            val charging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL
+            pct to charging
+        } catch (_: Exception) {
+            -1 to false
+        }
+    }
+
+    private fun resolveActiveDashboardName(): String {
+        val current = appLaunchUrl.orEmpty().trim()
+        val match = configuration.getDashboardPresets().firstOrNull { (_, url) ->
+            url.trim().equals(current, ignoreCase = true)
+        }
+        if (match != null) return match.first
+        if (current.equals(configuration.appLaunchUrl.trim(), ignoreCase = true)) return "Home"
+        return "Custom"
+    }
+
+    private fun getDashboardsJsonArray(): JSONArray {
+        val arr = JSONArray()
+        for ((name, url) in configuration.getDashboardPresets()) {
+            arr.put(JSONObject().apply {
+                put("name", name)
+                put("url", url)
+            })
+        }
+        return arr
+    }
+
     private val state: JSONObject
         get() {
             val state = JSONObject()
+            val (batteryLevel, isCharging) = getBatterySnapshot()
             try {
-                state.put(MqttUtils.STATE_CURRENT_URL, appLaunchUrl)
+                state.put(MqttUtils.STATE_CURRENT_URL, appLaunchUrl.orEmpty())
+                state.put(MqttUtils.STATE_LAUNCH_URL, configuration.appLaunchUrl)
                 state.put(MqttUtils.STATE_SCREEN_ON, isScreenOn)
+                state.put(MqttUtils.STATE_SCREENSAVER, screensaverActive)
+                state.put(MqttUtils.STATE_WAKE, wakeActive)
                 state.put(MqttUtils.STATE_CAMERA, configuration.cameraEnabled)
                 state.put(MqttUtils.STATE_BRIGHTNESS, screenUtils.getCurrentScreenBrightness())
+                state.put(MqttUtils.STATE_VOLUME, getSystemVolumePercent())
+                state.put(MqttUtils.STATE_FULLSCREEN, configuration.fullScreen)
+                state.put(MqttUtils.STATE_DARK_THEME, configuration.useDarkTheme)
+                state.put(MqttUtils.STATE_PREVENT_SLEEP, configuration.appPreventSleep)
+                state.put(MqttUtils.STATE_ZOOM, (configuration.testZoomLevel * 100).toInt())
+                state.put(MqttUtils.STATE_DASHBOARD, resolveActiveDashboardName())
+                state.put(MqttUtils.STATE_BATTERY, batteryLevel)
+                state.put(MqttUtils.STATE_CHARGING, isCharging)
+                state.put(MqttUtils.STATE_IP_ADDRESS, getLocalIpAddress())
+                state.put(MqttUtils.STATE_WIFI_RSSI, getWifiRssi())
+                state.put(MqttUtils.STATE_APP_VERSION, getAppVersionName())
+                state.put(MqttUtils.STATE_MODEL, Build.MODEL)
+                state.put(MqttUtils.STATE_MQTT_CONNECTED, mqttConnected)
             } catch (e: JSONException) {
                 e.printStackTrace()
             }
             return state
         }
 
+    private fun getSettingsJson(): JSONObject {
+        return JSONObject().apply {
+            put("appLaunchUrl", configuration.appLaunchUrl)
+            put("browserUserAgent", configuration.browserUserAgent)
+            put("inactivityTime", configuration.inactivityTime)
+            put("screenSaverDimValue", configuration.screenSaverDimValue)
+            put("fullScreen", configuration.fullScreen)
+            put("useDarkTheme", configuration.useDarkTheme)
+            put("appPreventSleep", configuration.appPreventSleep)
+            put("useScreenBrightness", configuration.useScreenBrightness)
+            put("browserRefresh", configuration.browserRefresh)
+            put("browserRefreshDisconnect", configuration.browserRefreshDisconnect)
+            put("hasClockScreenSaver", configuration.hasClockScreenSaver)
+            put("hasDimScreenSaver", configuration.hasDimScreenSaver)
+            put("hasScreenSaverWallpaper", configuration.hasScreenSaverWallpaper)
+            put("webScreenSaver", configuration.webScreenSaver)
+            put("webScreenSaverUrl", configuration.webScreenSaverUrl)
+            put("ignoreSSLErrors", configuration.ignoreSSLErrors)
+            put("testZoomLevel", configuration.testZoomLevel.toDouble())
+            put("mqttDiscoveryDeviceName", configuration.mqttDiscoveryDeviceName)
+            put("cameraEnabled", configuration.cameraEnabled)
+            put("httpPort", configuration.httpPort)
+            put("dashboards", getDashboardsJsonArray())
+        }
+    }
+
+    private fun applySettingsJson(body: JSONObject): Boolean {
+        return try {
+            if (body.has("appLaunchUrl")) {
+                val url = body.optString("appLaunchUrl", "").trim()
+                if (url.isNotEmpty()) {
+                    configuration.appLaunchUrl = url
+                }
+            }
+            if (body.has("browserUserAgent")) {
+                configuration.browserUserAgent = body.optString("browserUserAgent", "")
+            }
+            if (body.has("inactivityTime")) {
+                val ms = body.optLong("inactivityTime", configuration.inactivityTime)
+                if (ms >= 5000L) configuration.inactivityTime = ms
+            }
+            if (body.has("screenSaverDimValue")) {
+                val dim = body.optInt("screenSaverDimValue", configuration.screenSaverDimValue).coerceIn(0, 99)
+                configuration.screenSaverDimValue = dim
+            }
+            if (body.has("fullScreen")) {
+                setFullscreen(body.getBoolean("fullScreen"))
+            }
+            if (body.has("useDarkTheme")) {
+                setDarkTheme(body.getBoolean("useDarkTheme"))
+            }
+            if (body.has("appPreventSleep")) {
+                setPreventSleep(body.getBoolean("appPreventSleep"))
+            }
+            if (body.has("useScreenBrightness")) {
+                configuration.useScreenBrightness = body.getBoolean("useScreenBrightness")
+            }
+            if (body.has("browserRefresh")) {
+                configuration.browserRefresh = body.getBoolean("browserRefresh")
+            }
+            if (body.has("browserRefreshDisconnect")) {
+                configuration.browserRefreshDisconnect = body.getBoolean("browserRefreshDisconnect")
+            }
+            if (body.has("hasClockScreenSaver")) {
+                configuration.hasClockScreenSaver = body.getBoolean("hasClockScreenSaver")
+            }
+            if (body.has("hasDimScreenSaver")) {
+                configuration.hasDimScreenSaver = body.getBoolean("hasDimScreenSaver")
+            }
+            if (body.has("hasScreenSaverWallpaper")) {
+                configuration.hasScreenSaverWallpaper = body.getBoolean("hasScreenSaverWallpaper")
+            }
+            if (body.has("webScreenSaver")) {
+                configuration.webScreenSaver = body.getBoolean("webScreenSaver")
+            }
+            if (body.has("webScreenSaverUrl")) {
+                configuration.webScreenSaverUrl = body.optString("webScreenSaverUrl", configuration.webScreenSaverUrl)
+            }
+            if (body.has("ignoreSSLErrors")) {
+                configuration.ignoreSSLErrors = body.getBoolean("ignoreSSLErrors")
+            }
+            if (body.has("testZoomLevel")) {
+                val z = body.optDouble("testZoomLevel", configuration.testZoomLevel.toDouble()).toFloat()
+                if (z in 0.5f..3.0f) setZoom(z)
+            }
+            if (body.has("mqttDiscoveryDeviceName")) {
+                val name = body.optString("mqttDiscoveryDeviceName", "").trim()
+                if (name.isNotEmpty()) {
+                    configuration.mqttDiscoveryDeviceName = name
+                    if (configuration.mqttDiscovery) publishDiscovery()
+                }
+            }
+            publishApplicationState(force = true)
+            true
+        } catch (e: Exception) {
+            Timber.e(e, "Failed to apply settings JSON")
+            false
+        }
+    }
+
     private fun startForeground() {
         // make a continuously running notification
         val notificationUtils = NotificationUtils(applicationContext, application.resources)
         val notification = notificationUtils.createNotification(getString(R.string.wallpanel_service_notification_title), getString(R.string.wallpanel_service_notification_message))
-        startForeground(ONGOING_NOTIFICATION_ID, notification)
+        val foregroundType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+        } else {
+            0
+        }
+        ServiceCompat.startForeground(this, ONGOING_NOTIFICATION_ID, notification, foregroundType)
 
         // listen for network connectivity changes
         connectionLiveData = ConnectionLiveData(this)
@@ -330,13 +597,14 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
 
     override fun onMQTTConnect() {
         Timber.w("onMQTTConnect")
+        mqttConnected = true
         if (mqttAlertMessageShown) {
             clearAlertMessage() // clear any dialogs
             mqttAlertMessageShown = false
         }
         clearFaceDetected()
         clearMotionDetected()
-        publishApplicationState()
+        publishApplicationState(force = true)
         if (configuration.sensorsEnabled) {
             sensorReader.refreshSensors()
         }
@@ -348,11 +616,13 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
 
     override fun onMQTTDisconnect() {
         Timber.e("onMQTTDisconnect")
+        mqttConnected = false
         handleMQTTDisconnected()
     }
 
     override fun onMQTTException(message: String) {
         Timber.e("onMQTTException: $message")
+        mqttConnected = false
         handleMQTTDisconnected()
     }
 
@@ -425,62 +695,200 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
         }
     }
 
-    // TODO text to speech requies content type 'Content-Type': 'application/json; charset=UTF-8'
+    private fun addCorsHeaders(response: AsyncHttpServerResponse) {
+        response.headers.set("Access-Control-Allow-Origin", "*")
+        response.headers.set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        response.headers.set("Access-Control-Allow-Headers", "Content-Type")
+        response.headers.set("Cache-Control", "no-store")
+    }
+
+    private fun parseRequestJson(request: AsyncHttpServerRequest): JSONObject? {
+        return try {
+            when (val body = request.body) {
+                is JSONObjectBody -> body.get()
+                is StringBody -> JSONObject(body.get())
+                else -> {
+                    val raw = body?.get()?.toString()?.trim().orEmpty()
+                    if (raw.isNotEmpty()) JSONObject(raw) else null
+                }
+            }
+        } catch (e: Exception) {
+            Timber.e(e, "Failed to parse JSON body")
+            null
+        }
+    }
+
+    private fun sendJson(response: AsyncHttpServerResponse, json: JSONObject, statusCode: Int = 200) {
+        addCorsHeaders(response)
+        response.code(statusCode)
+        response.send("application/json; charset=utf-8", json.toString())
+    }
+
+    private fun loadRemotePanelHtml(): String {
+        return try {
+            applicationContext.assets.open("remote_panel.html").bufferedReader().use { it.readText() }
+        } catch (e: Exception) {
+            Timber.e(e, "Failed to read remote_panel.html asset")
+            "<html><body><h1>WallPanel Remote</h1><p>UI asset not found.</p></body></html>"
+        }
+    }
+
     private fun startHttp() {
-        if (httpServer == null && configuration.httpEnabled) {
-            Timber.d("startHttp")
-
-            // TODO this is a hack to get utf-8 working, we need to switch http server libraries
-            val charsetsClass = Charsets::class.java
-            val us_ascii = charsetsClass.getDeclaredField("US_ASCII")
-            us_ascii.isAccessible = true
-            us_ascii.set(Charsets::class.java, Charsets.UTF_8)
-            httpServer = AsyncHttpServer()
-
-            httpServer?.addAction("*", "*") { request, response ->
-                Timber.i("Unhandled Request Arrived")
-                response.code(404)
-                response.send("")
-            }
-            httpServer?.listen(AsyncServer.getDefault(), configuration.httpPort)
-            Timber.i("Started HTTP server on " + configuration.httpPort)
+        if (!configuration.httpEnabled) {
+            Timber.d("HTTP server disabled in configuration")
+            return
         }
 
-        if (httpServer != null && configuration.httpRestEnabled) {
-            httpServer?.addAction("POST", "/api/command") { request, response ->
-                var result = false
-                if (request.body is JSONObjectBody) {
-                    Timber.i("POST Json Arrived (command)")
-                    val body = (request.body as JSONObjectBody).get()
-                    result = processCommand(body)
-                } else if (request.body is StringBody) {
-                    Timber.i("POST String Arrived (command)")
-                    result = processCommand((request.body as StringBody).get())
-                }
-                val j = JSONObject()
+        try {
+            if (httpServer == null) {
+                Timber.d("startHttp on port ${configuration.httpPort}")
+
+                // Best-effort UTF-8 override for AndroidAsync
                 try {
-                    j.put("result", result)
-                } catch (e: JSONException) {
-                    e.printStackTrace()
+                    val charsetsClass = Charsets::class.java
+                    val us_ascii = charsetsClass.getDeclaredField("US_ASCII")
+                    us_ascii.isAccessible = true
+                    us_ascii.set(Charsets::class.java, Charsets.UTF_8)
+                } catch (e: Exception) {
+                    Timber.w(e, "Could not override AndroidAsync US_ASCII charset")
                 }
-                response.send(j)
-            }
 
-            httpServer?.addAction("GET", "/api/state") { request, response ->
-                Timber.i("GET Arrived (/api/state)")
-                response.send(state)
+                val server = AsyncHttpServer()
+                server.setErrorCallback { ex ->
+                    Timber.e(ex, "AsyncHttpServer error on port ${configuration.httpPort}")
+                }
+                httpServer = server
+
+                if (configuration.httpRestEnabled) {
+                    registerRestRoutes(server)
+                }
+                if (configuration.httpMJPEGEnabled) {
+                    startMJPEG()
+                    server.addAction("GET", "/camera/stream") { _, response ->
+                        Timber.i("GET Arrived (/camera/stream)")
+                        startMJPEG(response)
+                    }
+                    Timber.i("Enabled MJPEG Endpoint")
+                }
+
+                server.listen(AsyncServer.getDefault(), configuration.httpPort)
+                Timber.i("Started HTTP server on port ${configuration.httpPort}")
+            } else {
+                if (configuration.httpMJPEGEnabled) {
+                    startMJPEG()
+                    httpServer?.addAction("GET", "/camera/stream") { _, response ->
+                        Timber.i("GET Arrived (/camera/stream)")
+                        startMJPEG(response)
+                    }
+                }
             }
-            Timber.i("Enabled REST Endpoints")
+        } catch (e: Exception) {
+            Timber.e(e, "Failed to start HTTP server on port ${configuration.httpPort}")
+            httpServer = null
+        }
+    }
+
+    private fun registerRestRoutes(server: AsyncHttpServer) {
+        server.addAction("OPTIONS", "/api/.*") { _, response ->
+            addCorsHeaders(response)
+            response.code(204)
+            response.send("")
         }
 
-        if (httpServer != null && configuration.httpMJPEGEnabled) {
-            startMJPEG()
-            httpServer?.addAction("GET", "/camera/stream") { _, response ->
-                Timber.i("GET Arrived (/camera/stream)")
-                startMJPEG(response)
-            }
-            Timber.i("Enabled MJPEG Endpoint")
+        server.addAction("GET", "/") { _, response ->
+            Timber.i("GET Arrived (/)")
+            addCorsHeaders(response)
+            response.send("text/html; charset=utf-8", loadRemotePanelHtml())
         }
+
+        server.addAction("GET", "/index.html") { _, response ->
+            addCorsHeaders(response)
+            response.send("text/html; charset=utf-8", loadRemotePanelHtml())
+        }
+
+        server.addAction("POST", "/api/command") { request, response ->
+            var result = false
+            val body = parseRequestJson(request)
+            if (body != null) {
+                Timber.i("POST Json Arrived (/api/command)")
+                result = processCommand(body)
+            }
+            val j = JSONObject()
+            try {
+                j.put("result", result)
+                j.put("state", state)
+            } catch (e: JSONException) {
+                e.printStackTrace()
+            }
+            sendJson(response, j, if (result) 200 else 400)
+        }
+
+        server.addAction("GET", "/api/state") { _, response ->
+            Timber.i("GET Arrived (/api/state)")
+            val fullState = state
+            fullState.put("dashboards", getDashboardsJsonArray())
+            sendJson(response, fullState)
+        }
+
+        server.addAction("GET", "/api/dashboards") { _, response ->
+            Timber.i("GET Arrived (/api/dashboards)")
+            val res = JSONObject().apply {
+                put("dashboards", getDashboardsJsonArray())
+                put("launchUrl", configuration.appLaunchUrl)
+                put("currentUrl", appLaunchUrl.orEmpty())
+            }
+            sendJson(response, res)
+        }
+
+        server.addAction("POST", "/api/dashboards") { request, response ->
+            Timber.i("POST Arrived (/api/dashboards)")
+            val body = parseRequestJson(request)
+            if (body != null && body.has("dashboards")) {
+                val arr = body.optJSONArray("dashboards")
+                val list = mutableListOf<Pair<String, String>>()
+                if (arr != null) {
+                    for (i in 0 until arr.length()) {
+                        val item = arr.optJSONObject(i) ?: continue
+                        val name = item.optString("name", "").trim()
+                        val url = item.optString("url", "").trim()
+                        if (name.isNotEmpty() && url.isNotEmpty()) {
+                            list.add(name to url)
+                        }
+                    }
+                }
+                configuration.setDashboardPresets(list)
+                if (configuration.mqttDiscovery) {
+                    publishDiscovery()
+                }
+                publishApplicationState(force = true)
+                val res = JSONObject().apply {
+                    put("result", true)
+                    put("dashboards", getDashboardsJsonArray())
+                }
+                sendJson(response, res)
+            } else {
+                sendJson(response, JSONObject().put("result", false).put("error", "Missing dashboards array"), 400)
+            }
+        }
+
+        server.addAction("GET", "/api/settings") { _, response ->
+            Timber.i("GET Arrived (/api/settings)")
+            sendJson(response, getSettingsJson())
+        }
+
+        server.addAction("POST", "/api/settings") { request, response ->
+            Timber.i("POST Arrived (/api/settings)")
+            val body = parseRequestJson(request)
+            val ok = if (body != null) applySettingsJson(body) else false
+            val res = JSONObject().apply {
+                put("result", ok)
+                put("settings", getSettingsJson())
+                put("state", state)
+            }
+            sendJson(response, res, if (ok) 200 else 400)
+        }
+
+        Timber.i("Enabled REST Endpoints and Remote Web UI on port ${configuration.httpPort}")
     }
 
     private fun stopHttp() {
@@ -542,10 +950,9 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
         Timber.d("stopCamera")
         configuration.cameraEnabled = false
         stopMJPEG()
-        stopHttp()
         cameraReader?.stopCamera()
         publishDiscovery()
-        publishApplicationState()
+        publishApplicationState(force = true)
     }
 
     // TODO we stop entire camera not just streaming
@@ -582,23 +989,55 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
                 val enableCamera = commandJson.getBoolean(COMMAND_CAMERA)
                 if (!enableCamera) {
                     stopCamera()
-                } else if (enableCamera) {
+                } else {
                     restartCamera()
                 }
             }
+            if (commandJson.has(COMMAND_LAUNCH_URL)) {
+                val newLaunchUrl = commandJson.getString(COMMAND_LAUNCH_URL).trim()
+                if (newLaunchUrl.isNotEmpty()) {
+                    configuration.appLaunchUrl = newLaunchUrl
+                    appLaunchUrl = newLaunchUrl
+                    browseUrl(newLaunchUrl)
+                }
+            }
+            if (commandJson.has(COMMAND_DASHBOARD)) {
+                val target = commandJson.get(COMMAND_DASHBOARD)
+                val presets = configuration.getDashboardPresets()
+                val resolvedUrl: String? = when (target) {
+                    is Int -> presets.getOrNull(target)?.second
+                    else -> {
+                        val name = target.toString().trim()
+                        if (name.equals("Home", ignoreCase = true)) {
+                            configuration.appLaunchUrl
+                        } else {
+                            presets.firstOrNull { it.first.equals(name, ignoreCase = true) }?.second
+                        }
+                    }
+                }
+                if (!resolvedUrl.isNullOrEmpty()) {
+                    appLaunchUrl = resolvedUrl
+                    browseUrl(resolvedUrl)
+                }
+            }
             if (commandJson.has(COMMAND_URL)) {
-                browseUrl(commandJson.getString(COMMAND_URL))
+                val newUrl = commandJson.getString(COMMAND_URL).trim()
+                if (newUrl.isNotEmpty()) {
+                    appLaunchUrl = newUrl
+                    browseUrl(newUrl)
+                }
             }
             if (commandJson.has(COMMAND_RELAUNCH)) {
                 if (commandJson.getBoolean(COMMAND_RELAUNCH)) {
+                    appLaunchUrl = configuration.appLaunchUrl
                     browseUrl(configuration.appLaunchUrl)
                 }
             }
             if (commandJson.has(COMMAND_WAKE)) {
-                if (commandJson.getBoolean(COMMAND_WAKE).or(false)) {
-                    val fallback = configuration.inactivityTime/1000 // if no wake time, use inactivity time, convert to seconds
-                    val wakeTime = commandJson.optLong(COMMAND_WAKETIME, fallback) * 1000 // convert to milliseconds
-                    if(wakeTime > 0) {
+                if (commandJson.getBoolean(COMMAND_WAKE)) {
+                    val fallback = configuration.inactivityTime / 1000
+                    val wakeTime = commandJson.optLong(COMMAND_WAKETIME, fallback) * 1000
+                    if (wakeTime > 0) {
                         wakeScreenOn(wakeTime)
                     } else {
                         wakeScreen()
@@ -607,8 +1046,10 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
                     wakeScreenOff()
                 }
             }
+            if (commandJson.has(COMMAND_SCREENSAVER)) {
+                setScreensaver(commandJson.getBoolean(COMMAND_SCREENSAVER))
+            }
             if (commandJson.has(COMMAND_BRIGHTNESS)) {
-                // This will permanently change the screen brightness level
                 val brightness = commandJson.getInt(COMMAND_BRIGHTNESS)
                 changeScreenBrightness(brightness)
             }
@@ -629,14 +1070,67 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
                 playAudio(commandJson.getString(COMMAND_AUDIO))
             }
             if (commandJson.has(COMMAND_SPEAK)) {
-                speakMessage(commandJson.getString(COMMAND_SPEAK))
+                val msg = commandJson.getString(COMMAND_SPEAK).trim()
+                if (msg.isNotEmpty()) {
+                    speakMessage(msg)
+                }
+            }
+            if (commandJson.has(COMMAND_ALERT)) {
+                val msg = commandJson.getString(COMMAND_ALERT).trim()
+                if (msg.isNotEmpty()) {
+                    sendAlertMessage(msg)
+                }
+            }
+            if (commandJson.has(COMMAND_CLEAR_ALERT)) {
+                if (commandJson.getBoolean(COMMAND_CLEAR_ALERT)) {
+                    clearAlertMessage()
+                }
+            }
+            if (commandJson.has(COMMAND_TOAST)) {
+                val msg = commandJson.getString(COMMAND_TOAST).trim()
+                if (msg.isNotEmpty()) {
+                    sendToastMessage(msg)
+                }
             }
             if (commandJson.has(COMMAND_SETTINGS)) {
-                openSettings()
+                if (commandJson.optBoolean(COMMAND_SETTINGS, true)) {
+                    openSettings()
+                }
             }
             if (commandJson.has(COMMAND_VOLUME)) {
-                setVolume((commandJson.getInt(COMMAND_VOLUME).toFloat() / 100))
+                setVolume(commandJson.getInt(COMMAND_VOLUME))
             }
+            if (commandJson.has(COMMAND_FULLSCREEN)) {
+                setFullscreen(commandJson.getBoolean(COMMAND_FULLSCREEN))
+            }
+            if (commandJson.has(COMMAND_DARK_THEME)) {
+                setDarkTheme(commandJson.getBoolean(COMMAND_DARK_THEME))
+            }
+            if (commandJson.has(COMMAND_PREVENT_SLEEP)) {
+                setPreventSleep(commandJson.getBoolean(COMMAND_PREVENT_SLEEP))
+            }
+            if (commandJson.has(COMMAND_ZOOM)) {
+                val rawZoom = commandJson.getDouble(COMMAND_ZOOM).toFloat()
+                val normalized = if (rawZoom > 10f) rawZoom / 100f else rawZoom
+                setZoom(normalized.coerceIn(0.5f, 3.0f))
+            }
+            if (commandJson.has(COMMAND_GO_BACK)) {
+                if (commandJson.getBoolean(COMMAND_GO_BACK)) {
+                    goBack()
+                }
+            }
+            if (commandJson.has(COMMAND_GO_FORWARD)) {
+                if (commandJson.getBoolean(COMMAND_GO_FORWARD)) {
+                    goForward()
+                }
+            }
+            if (commandJson.has(COMMAND_LAUNCH_APP)) {
+                val pkg = commandJson.getString(COMMAND_LAUNCH_APP).trim()
+                if (pkg.isNotEmpty()) {
+                    launchExternalApp(pkg)
+                }
+            }
+            publishApplicationState(force = true)
         } catch (ex: JSONException) {
             Timber.e("Invalid JSON passed as a command: " + commandJson.toString())
             return false
@@ -684,8 +1178,79 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
         audioPlayer?.prepareAsync()
     }
 
-    private fun setVolume(vol: Float) {
-        audioPlayer?.setVolume(vol, vol)
+    private fun setVolume(percent: Int) {
+        val clamped = percent.coerceIn(0, 100)
+        val volFloat = clamped / 100f
+        audioPlayer?.setVolume(volFloat, volFloat)
+        try {
+            val audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            val max = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+            val target = Math.round((clamped / 100f) * max)
+            audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0)
+        } catch (e: Exception) {
+            Timber.w(e, "Failed to update system media volume")
+        }
+    }
+
+    private fun setScreensaver(enable: Boolean) {
+        screensaverActive = enable
+        val action = if (enable) BROADCAST_ACTION_SCREENSAVER_ON else BROADCAST_ACTION_SCREENSAVER_OFF
+        LocalBroadcastManager.getInstance(applicationContext).sendBroadcast(Intent(action))
+    }
+
+    private fun setFullscreen(enable: Boolean) {
+        configuration.fullScreen = enable
+        val intent = Intent(BROADCAST_ACTION_FULLSCREEN).apply {
+            putExtra(BROADCAST_ACTION_FULLSCREEN, enable)
+        }
+        LocalBroadcastManager.getInstance(applicationContext).sendBroadcast(intent)
+    }
+
+    private fun setDarkTheme(enable: Boolean) {
+        configuration.useDarkTheme = enable
+        val intent = Intent(BROADCAST_ACTION_DARK_THEME).apply {
+            putExtra(BROADCAST_ACTION_DARK_THEME, enable)
+        }
+        LocalBroadcastManager.getInstance(applicationContext).sendBroadcast(intent)
+    }
+
+    private fun setPreventSleep(enable: Boolean) {
+        configuration.appPreventSleep = enable
+        val intent = Intent(BROADCAST_ACTION_PREVENT_SLEEP).apply {
+            putExtra(BROADCAST_ACTION_PREVENT_SLEEP, enable)
+        }
+        LocalBroadcastManager.getInstance(applicationContext).sendBroadcast(intent)
+    }
+
+    private fun setZoom(zoom: Float) {
+        configuration.testZoomLevel = zoom
+        val intent = Intent(BROADCAST_ACTION_ZOOM).apply {
+            putExtra(BROADCAST_ACTION_ZOOM, zoom)
+        }
+        LocalBroadcastManager.getInstance(applicationContext).sendBroadcast(intent)
+    }
+
+    private fun goBack() {
+        LocalBroadcastManager.getInstance(applicationContext).sendBroadcast(Intent(BROADCAST_ACTION_GO_BACK))
+    }
+
+    private fun goForward() {
+        LocalBroadcastManager.getInstance(applicationContext).sendBroadcast(Intent(BROADCAST_ACTION_GO_FORWARD))
+    }
+
+    private fun launchExternalApp(packageName: String) {
+        try {
+            val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
+            if (launchIntent != null) {
+                launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                startActivity(launchIntent)
+            } else {
+                Timber.w("Package not found: $packageName")
+                sendToastMessage("App not found: $packageName")
+            }
+        } catch (e: Exception) {
+            Timber.e(e, "Failed to launch external app: $packageName")
+        }
     }
 
     // TODO we need to url decode incoming strings to support other languages
@@ -706,18 +1271,22 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
 
     @SuppressLint("WakelockTimeout")
     private fun wakeScreenOn(wakeTime: Long) {
+        wakeActive = true
         if (partialWakeLock != null && !partialWakeLock!!.isHeld) {
             partialWakeLock?.acquire(wakeTime)
-            wakeScreenHandler.postDelayed(clearWakeScreenRunnable, wakeTime)
-            sendWakeScreenOn()
         }
+        wakeScreenHandler.removeCallbacks(clearWakeScreenRunnable)
+        wakeScreenHandler.postDelayed(clearWakeScreenRunnable, wakeTime)
+        sendWakeScreenOn()
     }
 
     private val clearWakeScreenRunnable = Runnable {
         wakeScreenOff()
+        publishApplicationState(force = true)
     }
 
     private fun wakeScreenOff() {
+        wakeActive = false
         wakeScreenHandler.removeCallbacks(clearWakeScreenRunnable)
         if (partialWakeLock != null && partialWakeLock!!.isHeld) {
             partialWakeLock!!.release()
@@ -726,10 +1295,14 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
     }
 
     private fun changeScreenBrightness(brightness: Int) {
-        if (configuration.screenBrightness != brightness && configuration.useScreenBrightness) {
-            screenUtils.updateScreenBrightness(brightness)
-            sendScreenBrightnessChange()
+        val clamped = brightness.coerceIn(1, 255)
+        configuration.screenBrightness = clamped
+        screenUtils.updateScreenBrightness(clamped)
+        val intent = Intent(BROADCAST_ACTION_BRIGHTNESS_WINDOW).apply {
+            putExtra(BROADCAST_ACTION_BRIGHTNESS_WINDOW, clamped)
         }
+        LocalBroadcastManager.getInstance(applicationContext).sendBroadcast(intent)
+        sendScreenBrightnessChange()
     }
 
     private fun evalJavascript(js: String) {
@@ -772,10 +1345,11 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
         }
     }
 
-    private fun publishApplicationState(delay: Int = 300) {
-        if (!appStatePublished) {
+    private fun publishApplicationState(delay: Int = 300, force: Boolean = false) {
+        if (force || !appStatePublished) {
             appStatePublished = true
-            publishCommand(COMMAND_STATE, state)
+            publishMessage("${configuration.mqttBaseTopic}${COMMAND_STATE}", state.toString(), true)
+            appStateClearHandler.removeCallbacksAndMessages(null)
             appStateClearHandler.postDelayed({ clearPublishApplicationState() }, delay.toLong())
         }
     }
@@ -821,7 +1395,7 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
         try {
             val pInfo: PackageInfo =
                 applicationContext.packageManager.getPackageInfo(applicationContext.packageName, 0)
-            version = pInfo.versionName
+            version = pInfo.versionName.orEmpty()
         } catch (e: PackageManager.NameNotFoundException) {
             e.printStackTrace()
         }
@@ -856,7 +1430,7 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
         try {
             val pInfo: PackageInfo =
                 applicationContext.packageManager.getPackageInfo(applicationContext.packageName, 0)
-            version = pInfo.versionName
+            version = pInfo.versionName.orEmpty()
         } catch (e: PackageManager.NameNotFoundException) {
             e.printStackTrace()
         }
@@ -930,6 +1504,203 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
         } else {
             publishMessage("${configuration.mqttDiscoveryTopic}/tag/${configuration.mqttClientId}/qr/config", "", false)
         }
+
+        publishRemoteControlDiscovery()
+    }
+
+    private fun buildBaseDiscoveryDef(displayName: String, objectId: String): JSONObject {
+        val discoveryDef = JSONObject()
+        if (configuration.mqttLegacyDiscoveryEntities) {
+            discoveryDef.put("name", "${configuration.mqttDiscoveryDeviceName} $displayName")
+        } else {
+            discoveryDef.put("name", displayName)
+        }
+        val originDef = JSONObject().apply {
+            put("name", "WallPanel")
+            put("sw", getAppVersionName())
+            put("url", "https://wallpanel.xyz")
+        }
+        discoveryDef.put("origin", originDef)
+        discoveryDef.put("unique_id", "wallpanel_${configuration.mqttClientId}_$objectId")
+        discoveryDef.put("device", getDeviceDiscoveryDef())
+        discoveryDef.put("availability_topic", "${configuration.mqttBaseTopic}connection")
+        return discoveryDef
+    }
+
+    private fun publishRemoteControlDiscovery() {
+        val discPrefix = configuration.mqttDiscoveryTopic
+        val clientId = configuration.mqttClientId
+        val stateTopic = "${configuration.mqttBaseTopic}${COMMAND_STATE}"
+        val cmdTopic = "${configuration.mqttBaseTopic}${MqttUtils.TOPIC_COMMAND}"
+
+        // State diagnostic sensors
+        val screenOnDef = buildBaseDiscoveryDef("Screen On", "screen_on").apply {
+            put("state_topic", stateTopic)
+            put("value_template", "{{ value_json.screenOn }}")
+            put("payload_on", true)
+            put("payload_off", false)
+            put("device_class", "power")
+            put("icon", "mdi:tablet-dashboard")
+        }
+        publishMessage("$discPrefix/binary_sensor/$clientId/screen_on/config", screenOnDef.toString(), true)
+
+        val currentUrlSensor = buildBaseDiscoveryDef("Current URL", "current_url").apply {
+            put("state_topic", stateTopic)
+            put("value_template", "{{ value_json.currentUrl | truncate(250, true) }}")
+            put("icon", "mdi:web")
+        }
+        publishMessage("$discPrefix/sensor/$clientId/current_url/config", currentUrlSensor.toString(), true)
+
+        val ipSensor = buildBaseDiscoveryDef("IP Address", "ip_address").apply {
+            put("state_topic", stateTopic)
+            put("value_template", "{{ value_json.ipAddress }}")
+            put("entity_category", "diagnostic")
+            put("icon", "mdi:ip-network")
+        }
+        publishMessage("$discPrefix/sensor/$clientId/ip_address/config", ipSensor.toString(), true)
+
+        val rssiSensor = buildBaseDiscoveryDef("Wi-Fi Signal", "wifi_rssi").apply {
+            put("state_topic", stateTopic)
+            put("value_template", "{{ value_json.wifiRssi }}")
+            put("unit_of_measurement", "dBm")
+            put("device_class", "signal_strength")
+            put("entity_category", "diagnostic")
+        }
+        publishMessage("$discPrefix/sensor/$clientId/wifi_rssi/config", rssiSensor.toString(), true)
+
+        // Text entities (URL, Launch URL, TTS Speak, Alert)
+        val urlText = buildBaseDiscoveryDef("Browse URL", "browse_url").apply {
+            put("state_topic", stateTopic)
+            put("value_template", "{{ value_json.currentUrl }}")
+            put("command_topic", cmdTopic)
+            put("command_template", "{\"url\": {{ value | tojson }}}")
+            put("icon", "mdi:link-variant")
+        }
+        publishMessage("$discPrefix/text/$clientId/browse_url/config", urlText.toString(), true)
+
+        val launchUrlText = buildBaseDiscoveryDef("Home Launch URL", "launch_url").apply {
+            put("state_topic", stateTopic)
+            put("value_template", "{{ value_json.launchUrl }}")
+            put("command_topic", cmdTopic)
+            put("command_template", "{\"launchUrl\": {{ value | tojson }}}")
+            put("entity_category", "config")
+            put("icon", "mdi:home-edit")
+        }
+        publishMessage("$discPrefix/text/$clientId/launch_url/config", launchUrlText.toString(), true)
+
+        val speakText = buildBaseDiscoveryDef("Speak (TTS)", "speak_tts").apply {
+            put("command_topic", cmdTopic)
+            put("command_template", "{\"speak\": {{ value | tojson }}}")
+            put("icon", "mdi:account-voice")
+        }
+        publishMessage("$discPrefix/text/$clientId/speak_tts/config", speakText.toString(), true)
+
+        val alertText = buildBaseDiscoveryDef("Alert Popup", "alert_popup").apply {
+            put("command_topic", cmdTopic)
+            put("command_template", "{\"alert\": {{ value | tojson }}}")
+            put("icon", "mdi:message-alert")
+        }
+        publishMessage("$discPrefix/text/$clientId/alert_popup/config", alertText.toString(), true)
+
+        // Select entity for saved Dashboard Presets
+        val options = JSONArray().apply {
+            put("Home")
+            for ((name, _) in configuration.getDashboardPresets()) {
+                put(name)
+            }
+        }
+        val dashboardSelect = buildBaseDiscoveryDef("Dashboard Preset", "dashboard_preset").apply {
+            put("state_topic", stateTopic)
+            put("value_template", "{{ value_json.dashboard }}")
+            put("command_topic", cmdTopic)
+            put("command_template", "{\"dashboard\": {{ value | tojson }}}")
+            put("options", options)
+            put("icon", "mdi:view-dashboard-outline")
+        }
+        publishMessage("$discPrefix/select/$clientId/dashboard_preset/config", dashboardSelect.toString(), true)
+
+        // Number controls (Brightness, Volume, Zoom)
+        val brightnessNum = buildBaseDiscoveryDef("Screen Brightness", "brightness_control").apply {
+            put("state_topic", stateTopic)
+            put("value_template", "{{ value_json.brightness }}")
+            put("command_topic", cmdTopic)
+            put("command_template", "{\"brightness\": {{ value | int }}}")
+            put("min", 1)
+            put("max", 255)
+            put("step", 1)
+            put("mode", "slider")
+            put("icon", "mdi:brightness-6")
+        }
+        publishMessage("$discPrefix/number/$clientId/brightness_control/config", brightnessNum.toString(), true)
+
+        val volumeNum = buildBaseDiscoveryDef("Media Volume", "volume_control").apply {
+            put("state_topic", stateTopic)
+            put("value_template", "{{ value_json.volume }}")
+            put("command_topic", cmdTopic)
+            put("command_template", "{\"volume\": {{ value | int }}}")
+            put("min", 0)
+            put("max", 100)
+            put("step", 5)
+            put("unit_of_measurement", "%")
+            put("mode", "slider")
+            put("icon", "mdi:volume-high")
+        }
+        publishMessage("$discPrefix/number/$clientId/volume_control/config", volumeNum.toString(), true)
+
+        val zoomNum = buildBaseDiscoveryDef("Page Zoom", "zoom_control").apply {
+            put("state_topic", stateTopic)
+            put("value_template", "{{ value_json.zoom }}")
+            put("command_topic", cmdTopic)
+            put("command_template", "{\"zoom\": {{ value | int }}}")
+            put("min", 50)
+            put("max", 200)
+            put("step", 10)
+            put("unit_of_measurement", "%")
+            put("mode", "slider")
+            put("entity_category", "config")
+            put("icon", "mdi:magnify")
+        }
+        publishMessage("$discPrefix/number/$clientId/zoom_control/config", zoomNum.toString(), true)
+
+        // Switches (Wake, Screensaver, Camera, Fullscreen, Dark Theme, Prevent Sleep)
+        fun publishSwitch(name: String, id: String, stateKey: String, cmdKey: String, icon: String, category: String? = null) {
+            val def = buildBaseDiscoveryDef(name, id).apply {
+                put("state_topic", stateTopic)
+                put("value_template", "{{ 'ON' if value_json.$stateKey else 'OFF' }}")
+                put("command_topic", cmdTopic)
+                put("payload_on", "{\"$cmdKey\": true}")
+                put("payload_off", "{\"$cmdKey\": false}")
+                put("state_on", "ON")
+                put("state_off", "OFF")
+                put("icon", icon)
+                if (category != null) put("entity_category", category)
+            }
+            publishMessage("$discPrefix/switch/$clientId/$id/config", def.toString(), true)
+        }
+        publishSwitch("Screen Wake", "wake_switch", "wake", "wake", "mdi:screen-rotation-lock")
+        publishSwitch("Screensaver", "screensaver_switch", "screensaver", "screensaver", "mdi:weather-night")
+        publishSwitch("Camera", "camera_switch", "camera", "camera", "mdi:camera")
+        publishSwitch("Fullscreen", "fullscreen_switch", "fullscreen", "fullscreen", "mdi:fullscreen", "config")
+        publishSwitch("Dark Theme", "dark_theme_switch", "darkTheme", "darkTheme", "mdi:theme-light-dark", "config")
+        publishSwitch("Keep Screen On", "prevent_sleep_switch", "preventSleep", "preventSleep", "mdi:sleep-off", "config")
+
+        // Buttons (Reload, Relaunch Home, Clear Cache, Wake Pulse, Clear Alert, Go Back, Settings)
+        fun publishButton(name: String, id: String, payload: String, icon: String, category: String? = null) {
+            val def = buildBaseDiscoveryDef(name, id).apply {
+                put("command_topic", cmdTopic)
+                put("payload_press", payload)
+                put("icon", icon)
+                if (category != null) put("entity_category", category)
+            }
+            publishMessage("$discPrefix/button/$clientId/$id/config", def.toString(), true)
+        }
+        publishButton("Reload Page", "reload_btn", "{\"reload\": true}", "mdi:refresh")
+        publishButton("Relaunch Home", "relaunch_btn", "{\"relaunch\": true}", "mdi:home")
+        publishButton("Clear Cache", "clear_cache_btn", "{\"clearCache\": true}", "mdi:broom", "config")
+        publishButton("Wake Screen", "wake_btn", "{\"wake\": true}", "mdi:lightbulb-on")
+        publishButton("Clear Alert", "clear_alert_btn", "{\"clearAlert\": true}", "mdi:close-box-outline")
+        publishButton("Go Back", "go_back_btn", "{\"goBack\": true}", "mdi:arrow-left")
+        publishButton("Open Settings", "settings_btn", "{\"settings\": true}", "mdi:cog", "config")
     }
 
     private fun clearMotionDetected() {
@@ -1033,24 +1804,29 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
         bm.sendBroadcast(intent)
     }
 
-    // TODO don't change the user settings when receiving command
+    private val screenStateReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            Timber.i("System screen state changed: ${intent.action}")
+            publishApplicationState(force = true)
+        }
+    }
+
     private val mBroadcastReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (BROADCAST_EVENT_URL_CHANGE == intent.action) {
-                appLaunchUrl = intent.getStringExtra(BROADCAST_EVENT_URL_CHANGE)
-                if (appLaunchUrl != configuration.appLaunchUrl) {
+                val newUrl = intent.getStringExtra(BROADCAST_EVENT_URL_CHANGE)
+                if (!newUrl.isNullOrEmpty()) {
+                    appLaunchUrl = newUrl
                     Timber.i("Url changed to $appLaunchUrl")
-                    publishApplicationState()
+                    publishApplicationState(force = true)
                 }
-            } else if (Intent.ACTION_SCREEN_OFF == intent.action ||
-                    intent.action == Intent.ACTION_SCREEN_ON ||
-                    intent.action == Intent.ACTION_USER_PRESENT) {
-                Timber.i("Screen state changed")
-                publishApplicationState()
+            } else if (BROADCAST_EVENT_SCREENSAVER_STATE == intent.action) {
+                screensaverActive = intent.getBooleanExtra(BROADCAST_EVENT_SCREENSAVER_STATE, false)
+                Timber.i("Screensaver active: $screensaverActive")
+                publishApplicationState(force = true)
             } else if (BROADCAST_EVENT_SCREEN_TOUCH == intent.action) {
                 Timber.i("Screen touched")
-                //TODO: This overrides URL Change. Do we really need this?
-                //publishApplicationState()
+                screensaverActive = false
             }
         }
     }
@@ -1106,6 +1882,7 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
         const val ONGOING_NOTIFICATION_ID = 1
         const val BROADCAST_EVENT_URL_CHANGE = "BROADCAST_EVENT_URL_CHANGE"
         const val BROADCAST_EVENT_SCREEN_TOUCH = "BROADCAST_EVENT_SCREEN_TOUCH"
+        const val BROADCAST_EVENT_SCREENSAVER_STATE = "BROADCAST_EVENT_SCREENSAVER_STATE"
         const val SCREEN_WAKE_TIME = 30000L
         const val BROADCAST_ALERT_MESSAGE = "BROADCAST_ALERT_MESSAGE"
         const val BROADCAST_CLEAR_ALERT_MESSAGE = "BROADCAST_CLEAR_ALERT_MESSAGE"

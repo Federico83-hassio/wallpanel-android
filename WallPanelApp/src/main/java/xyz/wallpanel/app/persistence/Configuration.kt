@@ -18,6 +18,8 @@ package xyz.wallpanel.app.persistence
 
 import android.content.Context
 import android.content.SharedPreferences
+import org.json.JSONArray
+import org.json.JSONObject
 import xyz.wallpanel.app.R
 import javax.inject.Inject
 
@@ -29,9 +31,12 @@ constructor(private val context: Context, private val sharedPreferences: SharedP
         get() = this.sharedPreferences.getBoolean(PREF_FIRST_TIME, true)
         set(value) = this.sharedPreferences.edit().putBoolean(PREF_FIRST_TIME, value).apply()
 
-    val appPreventSleep: Boolean
+    var appPreventSleep: Boolean
         get() = getBoolPref(R.string.key_setting_app_preventsleep,
                 R.string.default_setting_app_preventsleep)
+        set(value) {
+            sharedPreferences.edit().putBoolean(context.getString(R.string.key_setting_app_preventsleep), value).apply()
+        }
 
     // TODO we have to migrate this due to an error when entering codes with leading 0 value
     var settingsCode: String
@@ -239,8 +244,11 @@ constructor(private val context: Context, private val sharedPreferences: SharedP
     val mqttDiscoveryTopic: String
         get() = getStringPref(R.string.key_setting_mqtt_discovery_topic, R.string.default_setting_mqtt_discovery_topic)
 
-    val mqttDiscoveryDeviceName: String
+    var mqttDiscoveryDeviceName: String
         get() = getStringPref(R.string.key_setting_mqtt_discovery_name, R.string.default_setting_mqtt_home_assistant_name)
+        set(value) {
+            sharedPreferences.edit().putString(context.getString(R.string.key_setting_mqtt_discovery_name), value).apply()
+        }
 
     val mqttLegacyDiscoveryEntities: Boolean
         get() = getBoolPref(R.string.key_setting_mqtt_discovery_legacy_entities, R.string.default_setting_mqtt_discovery_legacy_entities)
@@ -280,10 +288,13 @@ constructor(private val context: Context, private val sharedPreferences: SharedP
             15.0F
         }
 
-    val testZoomLevel: Float
+    var testZoomLevel: Float
         get() {
             val value = sharedPreferences.getString(context.getString(R.string.key_setting_test_zoomlevel), "1.0")
-            return value?.toFloatOrNull()?: 1.0F
+            return value?.toFloatOrNull() ?: 1.0F
+        }
+        set(value) {
+            sharedPreferences.edit().putString(context.getString(R.string.key_setting_test_zoomlevel), value.toString()).apply()
         }
 
     var inactivityTime: Long
@@ -352,9 +363,50 @@ constructor(private val context: Context, private val sharedPreferences: SharedP
         get() = this.sharedPreferences.getBoolean(PREF_SCREEN_BRIGHTNESS, false)
         set(value) = this.sharedPreferences.edit().putBoolean(PREF_SCREEN_BRIGHTNESS, value).apply()
 
-    val ignoreSSLErrors: Boolean
+    var ignoreSSLErrors: Boolean
         get() = getBoolPref(R.string.key_setting_ignore_ssl_errors,
                 R.string.default_setting_ignore_ssl_errors)
+        set(value) {
+            sharedPreferences.edit().putBoolean(context.getString(R.string.key_setting_ignore_ssl_errors), value).apply()
+        }
+
+    var dashboardPresetsJson: String
+        get() = sharedPreferences.getString(PREF_DASHBOARD_PRESETS, "[]") ?: "[]"
+        set(value) {
+            sharedPreferences.edit().putString(PREF_DASHBOARD_PRESETS, value).apply()
+        }
+
+    fun getDashboardPresets(): List<Pair<String, String>> {
+        val result = mutableListOf<Pair<String, String>>()
+        try {
+            val arr = JSONArray(dashboardPresetsJson)
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                val name = obj.optString("name", "").trim()
+                val url = obj.optString("url", "").trim()
+                if (name.isNotEmpty() && url.isNotEmpty()) {
+                    result.add(name to url)
+                }
+            }
+        } catch (_: Exception) {
+        }
+        return result
+    }
+
+    fun setDashboardPresets(presets: List<Pair<String, String>>) {
+        val arr = JSONArray()
+        for ((name, url) in presets) {
+            val cleanName = name.trim()
+            val cleanUrl = url.trim()
+            if (cleanName.isNotEmpty() && cleanUrl.isNotEmpty()) {
+                arr.put(JSONObject().apply {
+                    put("name", cleanName)
+                    put("url", cleanUrl)
+                })
+            }
+        }
+        dashboardPresetsJson = arr.toString()
+    }
 
     fun hasCameraDetections(): Boolean {
         return cameraEnabled && (cameraMotionEnabled || cameraQRCodeEnabled || cameraFaceEnabled || httpMJPEGEnabled)
@@ -405,6 +457,7 @@ constructor(private val context: Context, private val sharedPreferences: SharedP
         private val PREF_CAMERA_MOTION_LATENCY = "pref_camera_motion_latency"
         private val PREF_WEB_SCREENSAVER_URL = "pref_web_screensaver_url"
         private val PREF_WEB_SCREENSAVER = "pref_web_screensaver"
+        const val PREF_DASHBOARD_PRESETS = "pref_dashboard_presets"
         const val WEB_SCREEN_SAVER = "https://wallpanel.xyz"
     }
 }

@@ -21,18 +21,27 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import timber.log.Timber
 import xyz.wallpanel.app.ui.activities.BrowserActivityNative
 import kotlin.system.exitProcess
 
 class AppExceptionHandler(private val activity: Activity) : Thread.UncaughtExceptionHandler {
     override fun uncaughtException(thread: Thread, ex: Throwable) {
-        val intent = Intent(activity, BrowserActivityNative::class.java)
-        intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP
-                or Intent.FLAG_ACTIVITY_CLEAR_TASK
-                or Intent.FLAG_ACTIVITY_NEW_TASK)
-        val pendingIntent = PendingIntent.getActivity(activity.applicationContext, 0, intent, PendingIntent.FLAG_ONE_SHOT)
-        val mgr = activity.applicationContext.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        mgr[AlarmManager.RTC, System.currentTimeMillis() + 1000] = pendingIntent
+        Timber.e(ex, "Uncaught exception in WallPanel, scheduling restart")
+        try {
+            val intent = Intent(activity, BrowserActivityNative::class.java)
+            intent.addFlags(
+                Intent.FLAG_ACTIVITY_CLEAR_TOP
+                    or Intent.FLAG_ACTIVITY_CLEAR_TASK
+                    or Intent.FLAG_ACTIVITY_NEW_TASK
+            )
+            val flags = PendingIntent.FLAG_ONE_SHOT or PendingIntent.FLAG_IMMUTABLE
+            val pendingIntent = PendingIntent.getActivity(activity.applicationContext, 0, intent, flags)
+            val mgr = activity.applicationContext.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            mgr[AlarmManager.RTC, System.currentTimeMillis() + 1000] = pendingIntent
+        } catch (restartError: Exception) {
+            Timber.e(restartError, "Failed to schedule restart after crash")
+        }
         activity.finish()
         exitProcess(2)
     }

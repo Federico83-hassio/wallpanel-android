@@ -1,22 +1,36 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
-    <!-- Permissions the Application Requires -->
+
+    <!-- Core network, power and boot permissions -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.DISABLE_KEYGUARD" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" /> <!-- Permission to record video -->
-    <uses-permission android:name="android.permission.CAMERA" /> <!-- Permissions to record audio from web page -->
-    <uses-permission android:name="android.permission.MICROPHONE" />
+
+    <!-- Foreground service & Android 13/14 notification permissions -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+
+    <!-- Optional overlay permission to help auto-launch on boot on HyperOS/Android 10+ -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+
+    <!-- Camera & audio permissions (motion/face/QR & WebView media) -->
+    <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" /> <!-- Permission to change the screen brightness -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+
+    <!-- Screen brightness control -->
     <uses-permission
         android:name="android.permission.WRITE_SETTINGS"
-        tools:ignore="ProtectedPermissions" /> <!-- Optional supported features -->
-    <uses-permission android:name="android.permission.HIGH_SAMPLING_RATE_SENSORS" />
+        tools:ignore="ProtectedPermissions" />
+
+    <!-- Optional hardware features -->
     <uses-feature
         android:name="android.hardware.audio.low_latency"
         android:required="false" />
@@ -46,16 +60,8 @@
         android:supportsRtl="true"
         android:theme="@style/AppTheme"
         android:usesCleartextTraffic="true"
-        tools:ignore="GoogleAppIndexingWarning"
-        tools:targetApi="n">
-        <!-- android:networkSecurityConfig="@xml/network_config"-->
-        <!--<activity android:name=".ui.activities.TestActivity" android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
+        tools:ignore="GoogleAppIndexingWarning">
 
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>-->
         <activity
             android:name="xyz.wallpanel.app.ui.activities.BrowserActivityNative"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
@@ -71,10 +77,12 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+
         <activity
             android:name="xyz.wallpanel.app.ui.activities.LiveCameraActivity"
-            android:exported="true"
+            android:exported="false"
             android:label="@string/title_camera_test" />
+
         <activity
             android:name="xyz.wallpanel.app.ui.activities.SettingsActivity"
             android:exported="true"
@@ -84,7 +92,12 @@
             android:name="xyz.wallpanel.app.network.WallPanelService"
             android:enabled="true"
             android:exported="false"
-            android:stopWithTask="true" />
+            android:foregroundServiceType="specialUse"
+            android:stopWithTask="false">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Persistent home automation wall panel service for MQTT, HTTP, sensors, and screen management" />
+        </service>
 
         <receiver
             android:name="xyz.wallpanel.app.BootUpReceiver"
