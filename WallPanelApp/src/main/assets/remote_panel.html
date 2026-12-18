@@ -865,6 +865,7 @@
           <label class="check-item"><input type="checkbox" id="chkRefresh"> Pull-to-refresh abilitato</label>
           <label class="check-item"><input type="checkbox" id="chkRefreshDisc"> Ricarica su riconnessione Wi-Fi</label>
           <label class="check-item"><input type="checkbox" id="chkIgnoreSsl"> Ignora errori SSL</label>
+          <label class="check-item"><input type="checkbox" id="chkRequirePin"> Richiedi PIN per aprire Impostazioni</label>
           <label class="check-item"><input type="checkbox" id="chkBtnTransparent"> Pulsante impostazioni trasparente</label>
           <label class="check-item"><input type="checkbox" id="chkBtnDisabled"> Nascondi pulsante impostazioni</label>
         </div>
@@ -1340,6 +1341,7 @@ async function loadSettings() {
     document.getElementById('chkRefresh').checked = !!st.browserRefresh;
     document.getElementById('chkRefreshDisc').checked = !!st.browserRefreshDisconnect;
     document.getElementById('chkIgnoreSsl').checked = !!st.ignoreSSLErrors;
+    document.getElementById('chkRequirePin').checked = !!st.requireSettingsPin;
     document.getElementById('chkBtnTransparent').checked = !!st.settingsTransparent;
     document.getElementById('chkBtnDisabled').checked = !!st.settingsDisabled;
     document.getElementById('setBtnLocation').value = String(st.settingsLocation ?? 0);
@@ -1412,6 +1414,7 @@ async function saveSettings() {
     browserRefresh: document.getElementById('chkRefresh').checked,
     browserRefreshDisconnect: document.getElementById('chkRefreshDisc').checked,
     ignoreSSLErrors: document.getElementById('chkIgnoreSsl').checked,
+    requireSettingsPin: document.getElementById('chkRequirePin').checked,
     settingsTransparent: document.getElementById('chkBtnTransparent').checked,
     settingsDisabled: document.getElementById('chkBtnDisabled').checked,
     settingsLocation: parseInt(document.getElementById('setBtnLocation').value, 10) || 0,

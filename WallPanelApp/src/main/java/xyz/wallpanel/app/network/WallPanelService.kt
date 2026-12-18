@@ -473,6 +473,7 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
             put("appShowActivity", configuration.appShowActivity)
             put("hardwareAccelerated", configuration.hardwareAccelerated)
             put("settingsCode", configuration.settingsCode)
+            put("requireSettingsPin", !configuration.isFirstTime)
             put("settingsDisabled", configuration.settingsDisabled)
             put("settingsTransparent", configuration.settingsTransparent)
             put("settingsLocation", configuration.settingsLocation)
@@ -602,11 +603,13 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
             if (body.has("hardwareAccelerated")) {
                 configuration.hardwareAccelerated = body.getBoolean("hardwareAccelerated")
             }
+            if (body.has("requireSettingsPin")) {
+                configuration.isFirstTime = !body.getBoolean("requireSettingsPin")
+            }
             if (body.has("settingsCode")) {
                 val code = body.optString("settingsCode", "").trim()
                 if (code.length == 4 && code.all { it.isDigit() }) {
                     configuration.settingsCode = code
-                    configuration.isFirstTime = false
                 }
             }
             if (body.has("settingsDisabled")) {

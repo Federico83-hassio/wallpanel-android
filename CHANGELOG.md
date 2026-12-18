@@ -4,6 +4,14 @@ Ogni build viene archiviata in `releases/` con nome `WallPanel-v<versionName>-<v
 
 ---
 
+## v0.16.1-mipad5 (`versionCode: 16101`) — 2026-12-18
+**APK:** `releases/WallPanel-v0.16.1-mipad5-16101.apk`
+
+### Fix
+- **PIN Impostazioni attivato per errore dal Pannello Web**: aggiunto il flag esplicito `requireSettingsPin` (**Richiedi PIN per aprire Impostazioni**, nel tab *Generale & Pulsante*), così salvare altre impostazioni dal Pannello Web non attiva mai il blocco PIN se non esplicitamente richiesto, e puoi disattivarlo/attivarlo a piacere da remoto.
+
+---
+
 ## v0.16.0-mipad5 (`versionCode: 16001`) — 2026-12-17
 **APK:** `releases/WallPanel-v0.16.0-mipad5-16001.apk`
 
