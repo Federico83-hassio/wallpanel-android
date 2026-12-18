@@ -1,6 +1,6 @@
 # WallPanel Android (Modernized Fork)
 
-A modernized, actively updated fork of [TheTimeWalker/wallpanel-android](https://github.com/TheTimeWalker/wallpanel-android) for Android 8–15 (SDK 35) tablets — originally built and tested on **Xiaomi Mi Pad 5 (HyperOS / Android 13)**, **Xiaomi Pad 7 Pro**, and **Waydroid**, and designed for deep **Home Assistant** integration.
+A modernized, actively updated fork of [TheTimeWalker/wallpanel-android](https://github.com/TheTimeWalker/wallpanel-android) for Android 8–15 (SDK 35) tablets — tested on Xiaomi HyperOS, Android 13–15 devices, and Waydroid, and designed for deep **Home Assistant** integration.
 
 > **Upstream Notice:** The original `TheTimeWalker/wallpanel-android` repository was archived in 2022. This fork updates the toolchain (Gradle 8.10, AGP 8.7, Kotlin 1.9, Java 17, Android SDK 35), fixes modern Android / HyperOS issues, and adds a full Web Remote Control Panel, Home Assistant MQTT Auto-Discovery controls, native pop-up notifications, modern MJPEG streaming, and Device Owner silent OTA updates.
 
@@ -14,7 +14,7 @@ A modernized, actively updated fork of [TheTimeWalker/wallpanel-android](https:/
 - Fixed Android 13–15 foreground service types (`camera`, `dataSync`, `specialUse`), `POST_NOTIFICATIONS`, `PendingIntent.FLAG_IMMUTABLE`, `WindowInsetsControllerCompat` immersive fullscreen, and HyperOS memory trim crashes.
 
 ### Embedded Web Remote Control Panel (`http://<tablet-ip>:2971`)
-- Built-in offline web UI served directly by the tablet on port `2971` (enabled by default).
+- Built-in offline web UI served directly by the tablet on port `2971` (enabled by default), with **top-bar section navigation** (*Dashboards*, *Controls & Audio*, *Notifications*, *Settings*, *System & OTA*) and an automatic **EN / IT language switch**.
 - Full live dashboard control: switch URLs, manage persistent **Dashboard Presets**, reload, clear cache, adjust brightness, real system media volume, fullscreen, dark theme, zoom, wake/screensaver, and TTS test.
 - Complete **Additional Settings** editor (MQTT, HTTP/MJPEG, Camera/Motion/Face/QR, Sensors, Screen/Screensaver, General & Settings PIN toggle) with instant live hot-reload.
 - CORS-enabled REST API: `GET /api/state`, `POST /api/command`, `GET/POST /api/dashboards`, `GET/POST /api/settings`, `POST /api/notify`, `POST /api/notify/clear`, `POST /api/system/*`, `POST /api/ota/*`.
@@ -84,7 +84,7 @@ Android only allows setting a Device Owner when **no user accounts** (Google, Xi
 ```yaml
 service: mqtt.publish
 data:
-  topic: "wallpanel/mipad/command"
+  topic: "wallpanel/mywallpanel/command"
   payload: >
     {
       "notify": {

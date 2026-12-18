@@ -1,12 +1,13 @@
 <!DOCTYPE html>
-<html lang="it">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>WallPanel — Controllo Remoto</title>
+<title>WallPanel — Remote Control</title>
 <style>
   :root {
     --bg: #0f172a;
+    --surface: #162033;
     --card: #1e293b;
     --card-alt: #263348;
     --border: #334155;
@@ -27,47 +28,59 @@
     color: var(--text);
     line-height: 1.45;
   }
-  .wrap {
-    max-width: 1120px;
-    margin: 0 auto;
-    padding: 18px 16px 48px;
+
+  /* Sticky top bar + section nav */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background: rgba(15, 23, 42, 0.92);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border);
   }
-  header {
+  .topbar-inner {
+    max-width: 1140px;
+    margin: 0 auto;
+    padding: 12px 16px 0;
+  }
+  .header-row {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
-    margin-bottom: 18px;
-    padding-bottom: 14px;
-    border-bottom: 1px solid var(--border);
+    gap: 10px;
+    margin-bottom: 10px;
   }
   .title-group h1 {
     margin: 0;
-    font-size: 1.35rem;
+    font-size: 1.25rem;
     font-weight: 700;
     letter-spacing: -0.01em;
+    display: flex;
+    align-items: center;
+    gap: 8px;
   }
   .subtitle {
-    font-size: 0.85rem;
+    font-size: 0.8rem;
     color: var(--muted);
     margin-top: 2px;
   }
   .badges {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
+    gap: 6px;
     align-items: center;
   }
   .badge {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    padding: 5px 10px;
+    padding: 4px 10px;
     border-radius: 999px;
     background: var(--card);
     border: 1px solid var(--border);
-    font-size: 0.8rem;
+    font-size: 0.78rem;
     color: var(--text);
   }
   .dot {
@@ -75,14 +88,99 @@
     height: 8px;
     border-radius: 50%;
     background: var(--muted);
+    flex-shrink: 0;
   }
   .dot.ok { background: var(--ok); }
   .dot.warn { background: var(--warn); }
   .dot.danger { background: var(--danger); }
 
+  .lang-switch {
+    display: inline-flex;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    overflow: hidden;
+    background: var(--card);
+  }
+  .lang-switch button {
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    color: var(--muted);
+    padding: 4px 9px;
+    font-size: 0.74rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .lang-switch button:hover { color: var(--text); background: rgba(255,255,255,0.04); }
+  .lang-switch button.active {
+    background: var(--accent);
+    color: #082f49;
+  }
+
+  /* Primary Section Navigation */
+  .section-nav {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-bottom: 10px;
+  }
+  .section-nav::-webkit-scrollbar { display: none; }
+  .nav-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 8px 14px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--muted);
+    font-size: 0.86rem;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s, color 0.15s;
+  }
+  .nav-btn:hover {
+    color: var(--text);
+    background: var(--card-alt);
+    border-color: #475569;
+  }
+  .nav-btn.active {
+    background: rgba(56, 189, 248, 0.16);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .nav-count {
+    display: none;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: var(--danger);
+    color: #fff;
+    font-size: 0.7rem;
+    font-weight: 700;
+    align-items: center;
+    justify-content: center;
+  }
+  .nav-count.visible { display: inline-flex; }
+
+  .wrap {
+    max-width: 1140px;
+    margin: 0 auto;
+    padding: 16px 16px 36px;
+  }
+  .section-pane { display: none; animation: fadeIn 0.14s ease-out; }
+  .section-pane.active { display: block; }
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(3px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
   .grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
     gap: 16px;
   }
   .card {
@@ -98,6 +196,7 @@
     font-weight: 600;
     color: var(--accent);
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
@@ -108,7 +207,7 @@
     color: var(--muted);
     margin-bottom: 5px;
   }
-  input[type="text"], input[type="url"], input[type="number"], select, textarea {
+  input[type="text"], input[type="url"], input[type="number"], input[type="password"], select, textarea {
     width: 100%;
     padding: 9px 11px;
     border-radius: 8px;
@@ -142,6 +241,7 @@
   }
   button:hover { background: #334155; border-color: #475569; }
   button:active { transform: scale(0.98); }
+  button:disabled { opacity: 0.6; cursor: not-allowed; }
   button.primary {
     background: var(--accent);
     border-color: var(--accent);
@@ -163,9 +263,9 @@
 
   .presets {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
     gap: 10px;
-    margin-top: 12px;
+    margin-top: 10px;
   }
   .preset {
     background: var(--bg);
@@ -202,9 +302,7 @@
     white-space: nowrap;
   }
 
-  .slider-row {
-    margin-bottom: 14px;
-  }
+  .slider-row { margin-bottom: 14px; }
   .slider-head {
     display: flex;
     justify-content: space-between;
@@ -251,7 +349,7 @@
 
   .check-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
     gap: 8px;
     margin: 10px 0 14px;
   }
@@ -265,6 +363,7 @@
     padding: 8px 10px;
     font-size: 0.84rem;
     cursor: pointer;
+    color: var(--text);
   }
   .check-item input { width: auto; accent-color: var(--accent); }
 
@@ -282,7 +381,7 @@
     background: var(--bg);
     border: 1px solid var(--border);
     color: var(--muted);
-    font-size: 0.83rem;
+    font-size: 0.82rem;
     font-weight: 600;
     cursor: pointer;
   }
@@ -305,7 +404,7 @@
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
-    margin-top: 8px;
+    margin-top: 6px;
   }
 
   .field { margin-bottom: 11px; }
@@ -315,27 +414,27 @@
     background: var(--bg);
     border: 1px solid var(--border);
     border-radius: 8px;
-    padding: 7px 10px;
+    padding: 8px 10px;
     margin-bottom: 10px;
     word-break: break-all;
   }
   .current-url-box strong { color: var(--text); }
 
   details {
-    margin-top: 16px;
-    background: var(--card);
+    margin-top: 14px;
+    background: var(--bg);
     border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 12px 16px;
+    border-radius: 10px;
+    padding: 10px 14px;
   }
   summary {
     cursor: pointer;
     font-weight: 600;
     color: var(--accent);
-    font-size: 0.92rem;
+    font-size: 0.88rem;
   }
   pre {
-    background: var(--bg);
+    background: #090f1d;
     border: 1px solid var(--border);
     border-radius: 8px;
     padding: 10px 12px;
@@ -365,351 +464,351 @@
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header>
-    <div class="title-group">
-      <h1>WallPanel — Controllo Remoto</h1>
-      <div class="subtitle" id="deviceSubtitle">Connessione al tablet in corso...</div>
+<div class="topbar">
+  <div class="topbar-inner">
+    <div class="header-row">
+      <div class="title-group">
+        <h1 data-i18n="appTitle">WallPanel — Remote Control</h1>
+        <div class="subtitle" id="deviceSubtitle" data-i18n="connecting">Connecting to tablet...</div>
+      </div>
+      <div class="badges">
+        <span class="badge"><span class="dot" id="dotScreen"></span><span id="lblScreen">--</span></span>
+        <span class="badge"><span class="dot" id="dotBattery"></span><span id="lblBattery">--</span></span>
+        <span class="badge"><span class="dot" id="dotMqtt"></span><span id="lblMqtt">MQTT: --</span></span>
+        <span class="badge" id="lblWifi">Wi-Fi: --</span>
+        <button class="small" onclick="refreshAll()" data-i18n="refresh">Refresh</button>
+        <div class="lang-switch" role="group" aria-label="Language">
+          <button id="btnLangEn" onclick="setLang('en')">EN</button>
+          <button id="btnLangIt" onclick="setLang('it')">IT</button>
+        </div>
+      </div>
     </div>
-    <div class="badges">
-      <span class="badge"><span class="dot" id="dotScreen"></span><span id="lblScreen">Schermo: --</span></span>
-      <span class="badge"><span class="dot" id="dotBattery"></span><span id="lblBattery">Batteria: --</span></span>
-      <span class="badge"><span class="dot" id="dotMqtt"></span><span id="lblMqtt">MQTT: --</span></span>
-      <span class="badge" id="lblWifi">Wi-Fi: --</span>
-      <button class="small" onclick="refreshAll()">Aggiorna</button>
-    </div>
-  </header>
 
-  <div class="grid">
-    <!-- PLANCE & URL -->
-    <section class="card full">
+    <nav class="section-nav" aria-label="Sections">
+      <button class="nav-btn active" data-section="secDashboards" onclick="switchSection('secDashboards', this)">
+        <span>&#128421;&#65039;</span><span data-i18n="navDashboards">Dashboards</span>
+      </button>
+      <button class="nav-btn" data-section="secControls" onclick="switchSection('secControls', this)">
+        <span>&#127899;&#65039;</span><span data-i18n="navControls">Controls &amp; Audio</span>
+      </button>
+      <button class="nav-btn" data-section="secNotifications" onclick="switchSection('secNotifications', this)">
+        <span>&#128276;</span><span data-i18n="navNotifications">Notifications</span>
+        <span class="nav-count" id="navNotifCount">0</span>
+      </button>
+      <button class="nav-btn" data-section="secSettings" onclick="switchSection('secSettings', this)">
+        <span>&#9881;&#65039;</span><span data-i18n="navSettings">Settings</span>
+      </button>
+      <button class="nav-btn" data-section="secSystem" onclick="switchSection('secSystem', this)">
+        <span>&#128260;</span><span data-i18n="navSystem">System &amp; OTA</span>
+      </button>
+    </nav>
+  </div>
+</div>
+
+<div class="wrap">
+  <!-- SECTION 1: DASHBOARDS & URL -->
+  <div id="secDashboards" class="section-pane active">
+    <section class="card">
       <h2>
-        <span>Plance &amp; Cambio URL</span>
+        <span data-i18n="secDashTitle">Dashboards &amp; URL Switcher</span>
         <span class="row">
-          <button class="small" onclick="sendCmd({goBack:true})">&#8592; Indietro</button>
-          <button class="small" onclick="sendCmd({goForward:true})">Avanti &#8594;</button>
-          <button class="small" onclick="sendCmd({reload:true})">&#8635; Ricarica</button>
-          <button class="small" onclick="sendCmd({relaunch:true})">&#8962; Home</button>
-          <button class="small" onclick="sendCmd({clearCache:true})">Svuota cache</button>
-          <button class="small" onclick="sendCmd({settings:true})">&#9881; Impostazioni tablet</button>
+          <button class="small" onclick="sendCmd({goBack:true})" data-i18n="btnBack">&#8592; Back</button>
+          <button class="small" onclick="sendCmd({goForward:true})" data-i18n="btnForward">Forward &#8594;</button>
+          <button class="small" onclick="sendCmd({reload:true})" data-i18n="btnReload">&#8635; Reload</button>
+          <button class="small" onclick="sendCmd({relaunch:true})" data-i18n="btnHome">&#8962; Home</button>
+          <button class="small" onclick="sendCmd({clearCache:true})" data-i18n="btnClearCache">Clear cache</button>
+          <button class="small" onclick="sendCmd({settings:true})" data-i18n="btnDeviceSettings">&#9881; Tablet Settings</button>
         </span>
       </h2>
 
       <div class="current-url-box">
-        <strong>URL attiva:</strong> <span id="lblCurrentUrl">--</span><br>
-        <strong>Home di avvio:</strong> <span id="lblLaunchUrl">--</span>
+        <strong data-i18n="lblActiveUrl">Active URL:</strong> <span id="lblCurrentUrl">--</span><br>
+        <strong data-i18n="lblLaunchUrl">Launch Home URL:</strong> <span id="lblLaunchUrl">--</span>
       </div>
 
       <div class="row" style="margin-bottom: 12px;">
         <div class="grow">
           <input type="url" id="inputUrl" placeholder="http://homeassistant.local:8123/lovelace/0">
         </div>
-        <button class="primary" onclick="openUrlNow()">Apri ora</button>
-        <button class="success" onclick="setHomeUrl()">Imposta come Home</button>
+        <button class="primary" onclick="openUrlNow()" data-i18n="btnOpenNow">Open now</button>
+        <button class="success" onclick="setHomeUrl()" data-i18n="btnSetHome">Set as Home</button>
       </div>
 
-      <label>Plance salvate (sincronizzate anche con Home Assistant come <code>select.dashboard_preset</code>)</label>
+      <label data-i18n="lblSavedPresets">Saved dashboards (also synced with Home Assistant as select.dashboard_preset)</label>
       <div class="presets" id="presetsGrid"></div>
 
       <div style="margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border);">
-        <label>Aggiungi nuova plancia ai preset</label>
+        <label data-i18n="lblAddPreset">Add new dashboard preset</label>
         <div class="row">
-          <input type="text" id="newPresetName" placeholder="Nome (es. Clima, Telecamere, Energia)" style="flex: 1 1 180px;">
-          <input type="url" id="newPresetUrl" placeholder="URL della plancia" style="flex: 2 1 280px;">
-          <button class="small" onclick="fillCurrentPresetUrl()">Usa URL attuale</button>
-          <button class="primary" onclick="addPreset()">+ Aggiungi</button>
+          <input type="text" id="newPresetName" data-i18n-placeholder="phPresetName" placeholder="Name (e.g. Climate, Cameras, Energy)" style="flex: 1 1 180px;">
+          <input type="url" id="newPresetUrl" data-i18n-placeholder="phPresetUrl" placeholder="Dashboard URL" style="flex: 2 1 280px;">
+          <button class="small" onclick="fillCurrentPresetUrl()" data-i18n="btnUseCurrentUrl">Use current URL</button>
+          <button class="primary" onclick="addPreset()" data-i18n="btnAdd">+ Add</button>
         </div>
       </div>
     </section>
+  </div>
 
-    <!-- DISPLAY & AUDIO -->
+  <!-- SECTION 2: CONTROLS & AUDIO -->
+  <div id="secControls" class="section-pane">
+    <div class="grid">
+      <!-- DISPLAY & AUDIO -->
+      <section class="card">
+        <h2 data-i18n="cardDisplayTitle">Display &amp; Audio</h2>
+
+        <div class="slider-row">
+          <div class="slider-head">
+            <span data-i18n="lblBrightness">Screen brightness</span>
+            <span class="slider-val" id="valBrightness">--</span>
+          </div>
+          <input type="range" id="rangeBrightness" min="1" max="255" value="150"
+                 oninput="document.getElementById('valBrightness').textContent=this.value"
+                 onchange="sendCmd({brightness: parseInt(this.value, 10)})">
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-head">
+            <span data-i18n="lblVolume">Media volume</span>
+            <span class="slider-val" id="valVolume">--</span>
+          </div>
+          <input type="range" id="rangeVolume" min="0" max="100" step="5" value="50"
+                 oninput="document.getElementById('valVolume').textContent=this.value + '%'"
+                 onchange="sendCmd({volume: parseInt(this.value, 10)})">
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-head">
+            <span data-i18n="lblZoom">WebView page zoom</span>
+            <span class="slider-val" id="valZoom">100%</span>
+          </div>
+          <input type="range" id="rangeZoom" min="50" max="200" step="10" value="100"
+                 oninput="document.getElementById('valZoom').textContent=this.value + '%'"
+                 onchange="sendCmd({zoom: parseInt(this.value, 10)})">
+        </div>
+
+        <div class="toggles">
+          <button class="toggle-btn" id="tglWake" onclick="toggleState('wake')">
+            <span data-i18n="tglWake">Wake screen</span><span class="pill">OFF</span>
+          </button>
+          <button class="toggle-btn" id="tglScreensaver" onclick="toggleState('screensaver')">
+            <span data-i18n="tglScreensaver">Screensaver</span><span class="pill">OFF</span>
+          </button>
+          <button class="toggle-btn" id="tglPreventSleep" onclick="toggleState('preventSleep')">
+            <span data-i18n="tglPreventSleep">Keep awake</span><span class="pill">OFF</span>
+          </button>
+          <button class="toggle-btn" id="tglFullscreen" onclick="toggleState('fullscreen')">
+            <span data-i18n="tglFullscreen">Fullscreen</span><span class="pill">OFF</span>
+          </button>
+          <button class="toggle-btn" id="tglDarkTheme" onclick="toggleState('darkTheme')">
+            <span data-i18n="tglDarkTheme">Dark theme</span><span class="pill">OFF</span>
+          </button>
+          <button class="toggle-btn" id="tglCamera" onclick="toggleState('camera')">
+            <span data-i18n="tglCamera">Camera</span><span class="pill">OFF</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- COMMUNICATION & QUICK ACTIONS -->
+      <section class="card">
+        <h2 data-i18n="cardCommTitle">Communication &amp; Quick Actions</h2>
+
+        <div class="field">
+          <label style="display:flex; justify-content:space-between; align-items:center;">
+            <span data-i18n="lblTts">Text-to-Speech (TTS)</span>
+            <span id="lblTtsStatus" style="font-size:0.75rem; color:var(--muted);">TTS: --</span>
+          </label>
+          <div class="row">
+            <input type="text" id="inputSpeak" class="grow" data-i18n-placeholder="phSpeak" placeholder="e.g. Someone is at the front door">
+            <button class="primary" onclick="sendTextCmd('speak', 'inputSpeak')" data-i18n="btnSpeak">Speak</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label data-i18n="lblAlert">On-screen Alert Popup</label>
+          <div class="row">
+            <input type="text" id="inputAlert" class="grow" data-i18n-placeholder="phAlert" placeholder="Alert message text">
+            <button class="primary" onclick="sendTextCmd('alert', 'inputAlert')" data-i18n="btnShow">Show</button>
+            <button onclick="sendCmd({clearAlert:true})" data-i18n="btnClose">Close</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label data-i18n="lblToast">Short Notification (Toast)</label>
+          <div class="row">
+            <input type="text" id="inputToast" class="grow" data-i18n-placeholder="phToast" placeholder="Quick toast text">
+            <button onclick="sendTextCmd('toast', 'inputToast')" data-i18n="btnSend">Send</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label data-i18n="lblLaunchApp">Launch External App (Android package name)</label>
+          <div class="row">
+            <input type="text" id="inputApp" class="grow" placeholder="e.g. io.homeassistant.companion.android">
+            <button onclick="sendTextCmd('launchApp', 'inputApp')" data-i18n="btnLaunch">Launch</button>
+          </div>
+        </div>
+
+        <div class="field" style="margin-bottom:0;">
+          <label data-i18n="lblEvalJs">Execute JavaScript in Dashboard</label>
+          <textarea id="inputJs" placeholder="document.location.reload()"></textarea>
+          <div class="row" style="margin-top:6px; justify-content:flex-end;">
+            <button onclick="sendTextCmd('eval', 'inputJs')" data-i18n="btnRunJs">Run JS</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- SECTION 3: SMART HOME POP-UP NOTIFICATIONS -->
+  <div id="secNotifications" class="section-pane">
     <section class="card">
-      <h2>Display &amp; Audio</h2>
-
-      <div class="slider-row">
-        <div class="slider-head">
-          <span>Luminosità schermo</span>
-          <span class="slider-val" id="valBrightness">--</span>
-        </div>
-        <input type="range" id="rangeBrightness" min="1" max="255" value="150"
-               oninput="document.getElementById('valBrightness').textContent=this.value"
-               onchange="sendCmd({brightness: parseInt(this.value, 10)})">
-      </div>
-
-      <div class="slider-row">
-        <div class="slider-head">
-          <span>Volume multimediale</span>
-          <span class="slider-val" id="valVolume">--</span>
-        </div>
-        <input type="range" id="rangeVolume" min="0" max="100" step="5" value="50"
-               oninput="document.getElementById('valVolume').textContent=this.value + '%'"
-               onchange="sendCmd({volume: parseInt(this.value, 10)})">
-      </div>
-
-      <div class="slider-row">
-        <div class="slider-head">
-          <span>Zoom pagina WebView</span>
-          <span class="slider-val" id="valZoom">100%</span>
-        </div>
-        <input type="range" id="rangeZoom" min="50" max="200" step="10" value="100"
-               oninput="document.getElementById('valZoom').textContent=this.value + '%'"
-               onchange="sendCmd({zoom: parseInt(this.value, 10)})">
-      </div>
-
-      <div class="toggles">
-        <button class="toggle-btn" id="tglWake" onclick="toggleState('wake')">
-          <span>Sveglia schermo</span><span class="pill">OFF</span>
-        </button>
-        <button class="toggle-btn" id="tglScreensaver" onclick="toggleState('screensaver')">
-          <span>Screensaver</span><span class="pill">OFF</span>
-        </button>
-        <button class="toggle-btn" id="tglPreventSleep" onclick="toggleState('preventSleep')">
-          <span>Sempre acceso</span><span class="pill">OFF</span>
-        </button>
-        <button class="toggle-btn" id="tglFullscreen" onclick="toggleState('fullscreen')">
-          <span>Fullscreen</span><span class="pill">OFF</span>
-        </button>
-        <button class="toggle-btn" id="tglDarkTheme" onclick="toggleState('darkTheme')">
-          <span>Tema scuro</span><span class="pill">OFF</span>
-        </button>
-        <button class="toggle-btn" id="tglCamera" onclick="toggleState('camera')">
-          <span>Fotocamera</span><span class="pill">OFF</span>
-        </button>
-      </div>
-    </section>
-
-    <!-- COMUNICAZIONE & AZIONI -->
-    <section class="card">
-      <h2>Comunicazione &amp; Azioni rapide</h2>
-
-      <div class="field">
-        <label style="display:flex; justify-content:space-between; align-items:center;">
-          <span>Sintesi vocale (TTS)</span>
-          <span id="lblTtsStatus" style="font-size:0.75rem; color:var(--muted);">TTS: --</span>
-        </label>
-        <div class="row">
-          <input type="text" id="inputSpeak" class="grow" placeholder="Es. È suonato il campanello">
-          <button class="primary" onclick="sendTextCmd('speak', 'inputSpeak')">Parla</button>
-        </div>
-      </div>
-
-      <div class="field">
-        <label>Messaggio Popup (Alert sullo schermo)</label>
-        <div class="row">
-          <input type="text" id="inputAlert" class="grow" placeholder="Testo avviso popup">
-          <button class="primary" onclick="sendTextCmd('alert', 'inputAlert')">Mostra</button>
-          <button onclick="sendCmd({clearAlert:true})">Chiudi</button>
-        </div>
-      </div>
-
-      <div class="field">
-        <label>Notifica breve (Toast)</label>
-        <div class="row">
-          <input type="text" id="inputToast" class="grow" placeholder="Testo toast rapido">
-          <button onclick="sendTextCmd('toast', 'inputToast')">Invia</button>
-        </div>
-      </div>
-
-      <div class="field">
-        <label>Avvia App esterna (nome pacchetto Android)</label>
-        <div class="row">
-          <input type="text" id="inputApp" class="grow" placeholder="es. io.homeassistant.companion.android">
-          <button onclick="sendTextCmd('launchApp', 'inputApp')">Avvia</button>
-        </div>
-      </div>
-
-      <div class="field" style="margin-bottom:0;">
-        <label>Esegui JavaScript nella plancia</label>
-        <textarea id="inputJs" placeholder="document.location.reload()"></textarea>
-        <div class="row" style="margin-top:6px; justify-content:flex-end;">
-          <button onclick="sendTextCmd('eval', 'inputJs')">Esegui JS</button>
-        </div>
-      </div>
-    </section>
-
-    <!-- NOTIFICHE POP-UP SMART HOME -->
-    <section class="card full">
       <h2>
-        <span>Notifiche Pop-up a Schermo (Elettrodomestici &amp; Eventi)</span>
+        <span data-i18n="secNotifTitle">On-Screen Pop-up Notifications (Appliances &amp; Events)</span>
         <span class="row">
-          <span class="badge" id="lblActiveNotif">Attive: 0</span>
-          <button class="danger small" onclick="clearAllNotify()">Chiudi tutte</button>
+          <span class="badge" id="lblActiveNotif">Active: 0</span>
+          <button class="danger small" onclick="clearAllNotify()" data-i18n="btnClearAll">Dismiss all</button>
         </span>
       </h2>
 
       <div id="activeNotifyList" style="margin-bottom:12px;"></div>
 
-      <label>Test rapido 1-click</label>
+      <label data-i18n="lblQuickTest">1-Click Quick Test</label>
       <div class="row" style="margin-bottom:14px;">
-        <button class="success small" onclick="quickNotify('lavatrice')">🧺 Lavatrice terminata</button>
-        <button class="primary small" onclick="quickNotify('lavastoviglie')">🍽️ Lavastoviglie terminata</button>
-        <button class="small" onclick="quickNotify('asciugatrice')">👕 Asciugatrice pronta</button>
-        <button class="small" onclick="quickNotify('campanello')">🔔 Campanello</button>
-        <button class="danger small" onclick="quickNotify('allarme')">🚨 Allarme / Acqua</button>
+        <button class="success small" onclick="quickNotify('washer')" data-i18n="qWasher">&#129530; Washer Done</button>
+        <button class="primary small" onclick="quickNotify('dishwasher')" data-i18n="qDishwasher">&#127869;&#65039; Dishwasher Done</button>
+        <button class="small" onclick="quickNotify('dryer')" data-i18n="qDryer">&#128085; Dryer Ready</button>
+        <button class="small" onclick="quickNotify('doorbell')" data-i18n="qDoorbell">&#128276; Doorbell</button>
+        <button class="danger small" onclick="quickNotify('alarm')" data-i18n="qAlarm">&#128680; Water / Alarm</button>
       </div>
 
       <div class="row">
         <div class="field grow">
-          <label>Titolo</label>
-          <input type="text" id="ntfTitle" placeholder="Es. Lavatrice terminata" value="Lavatrice terminata">
+          <label data-i18n="lblNtfTitle">Title</label>
+          <input type="text" id="ntfTitle" data-i18n-placeholder="phNtfTitle" placeholder="e.g. Washing machine done">
         </div>
         <div class="field" style="flex: 0 1 180px;">
-          <label>ID / Tag (opzionale)</label>
-          <input type="text" id="ntfId" placeholder="es. lavatrice" value="lavatrice">
+          <label data-i18n="lblNtfId">ID / Tag (optional)</label>
+          <input type="text" id="ntfId" data-i18n-placeholder="phNtfId" placeholder="e.g. washer">
         </div>
       </div>
 
       <div class="field">
-        <label>Messaggio</label>
-        <input type="text" id="ntfMessage" placeholder="Es. Il ciclo Cotone 40° è finito!" value="Il ciclo è completato. Ricordati di stendere i panni!">
+        <label data-i18n="lblNtfMsg">Message</label>
+        <input type="text" id="ntfMessage" data-i18n-placeholder="phNtfMsg" placeholder="e.g. The wash cycle has finished.">
       </div>
 
       <div class="row">
         <div class="field grow">
-          <label>Icona</label>
+          <label data-i18n="lblNtfIcon">Icon</label>
           <select id="ntfIcon">
-            <option value="washing_machine">🧺 Lavatrice (washing_machine)</option>
-            <option value="dishwasher">🍽️ Lavastoviglie (dishwasher)</option>
-            <option value="dryer">👕 Asciugatrice (dryer)</option>
-            <option value="oven">♨️ Forno / Cucina (oven)</option>
-            <option value="robot">🤖 Robot aspirapolvere (robot)</option>
-            <option value="bell">🔔 Campanello (bell)</option>
-            <option value="door">🚪 Porta / Finestra (door)</option>
-            <option value="camera">📷 Telecamera (camera)</option>
-            <option value="water">💧 Acqua / Perdita (water)</option>
-            <option value="energy">⚡ Energia (energy)</option>
-            <option value="weather">🌧️ Meteo (weather)</option>
-            <option value="package">📦 Pacco / Consegna (package)</option>
-            <option value="alarm">🚨 Allarme (alarm)</option>
-            <option value="warning">⚠️ Avviso (warning)</option>
-            <option value="success">✅ Completato (success)</option>
-            <option value="info">ℹ️ Info (info)</option>
+            <option value="washing_machine" data-i18n="icWasher">&#129530; Washing Machine (washing_machine)</option>
+            <option value="dishwasher" data-i18n="icDishwasher">&#127869;&#65039; Dishwasher (dishwasher)</option>
+            <option value="dryer" data-i18n="icDryer">&#128085; Dryer (dryer)</option>
+            <option value="oven" data-i18n="icOven">&#9832;&#65039; Oven / Kitchen (oven)</option>
+            <option value="robot" data-i18n="icRobot">&#129302; Robot Vacuum (robot)</option>
+            <option value="bell" data-i18n="icBell">&#128276; Doorbell (bell)</option>
+            <option value="door" data-i18n="icDoor">&#128682; Door / Window (door)</option>
+            <option value="camera" data-i18n="icCamera">&#128247; Camera (camera)</option>
+            <option value="water" data-i18n="icWater">&#128167; Water / Leak (water)</option>
+            <option value="energy" data-i18n="icEnergy">&#9889; Energy (energy)</option>
+            <option value="weather" data-i18n="icWeather">&#127783;&#65039; Weather (weather)</option>
+            <option value="package" data-i18n="icPackage">&#128230; Package / Delivery (package)</option>
+            <option value="alarm" data-i18n="icAlarm">&#128680; Alarm (alarm)</option>
+            <option value="warning" data-i18n="icWarning">&#9888;&#65039; Warning (warning)</option>
+            <option value="success" data-i18n="icSuccess">&#9989; Completed (success)</option>
+            <option value="info" data-i18n="icInfo">&#8505;&#65039; Info (info)</option>
           </select>
         </div>
         <div class="field grow">
-          <label>Stile / Colore</label>
+          <label data-i18n="lblNtfStyle">Style / Color</label>
           <select id="ntfType">
-            <option value="success">Verde (success)</option>
-            <option value="info">Azzurro (info)</option>
-            <option value="warning">Ambra (warning)</option>
-            <option value="alert">Rosso (alert)</option>
-            <option value="purple">Viola (purple)</option>
+            <option value="success" data-i18n="stSuccess">Green (success)</option>
+            <option value="info" data-i18n="stInfo">Blue (info)</option>
+            <option value="warning" data-i18n="stWarning">Amber (warning)</option>
+            <option value="alert" data-i18n="stAlert">Red (alert)</option>
+            <option value="purple" data-i18n="stPurple">Purple (purple)</option>
           </select>
         </div>
         <div class="field grow">
-          <label>Posizione</label>
+          <label data-i18n="lblNtfPos">Position</label>
           <select id="ntfPos">
-            <option value="top">Banner in alto (top)</option>
-            <option value="center">Pop-up centrato (center)</option>
-            <option value="bottom">Banner in basso (bottom)</option>
+            <option value="top" data-i18n="posTop">Top banner (top)</option>
+            <option value="center" data-i18n="posCenter">Centered pop-up (center)</option>
+            <option value="bottom" data-i18n="posBottom">Bottom banner (bottom)</option>
           </select>
         </div>
-        <div class="field" style="flex: 0 1 150px;">
-          <label>Durata sec (0 = fissa)</label>
+        <div class="field" style="flex: 0 1 160px;">
+          <label data-i18n="lblNtfDur">Duration sec (0 = sticky)</label>
           <input type="number" id="ntfDuration" min="0" max="3600" value="0">
         </div>
-        <div class="field" style="flex: 0 1 150px;">
-          <label>Suono</label>
+        <div class="field" style="flex: 0 1 160px;">
+          <label data-i18n="lblNtfSound">Sound</label>
           <select id="ntfSound">
-            <option value="chime">Notifica (chime)</option>
-            <option value="alert">Allarme (alert)</option>
-            <option value="none">Silenzioso (none)</option>
+            <option value="chime" data-i18n="sndChime">Notification (chime)</option>
+            <option value="alert" data-i18n="sndAlert">Alarm (alert)</option>
+            <option value="none" data-i18n="sndNone">Silent (none)</option>
           </select>
         </div>
       </div>
 
       <div class="row">
         <div class="field grow">
-          <label>Pulsante azione (opzionale, es. Apri Telecamera)</label>
-          <input type="text" id="ntfActionLabel" placeholder="Lascia vuoto se non serve">
+          <label data-i18n="lblNtfActLbl">Action button label (optional, e.g. Open Camera)</label>
+          <input type="text" id="ntfActionLabel" data-i18n-placeholder="phOptional" placeholder="Leave empty if unused">
         </div>
         <div class="field grow">
-          <label>URL azione (opzionale)</label>
+          <label data-i18n="lblNtfActUrl">Action URL (optional)</label>
           <input type="url" id="ntfActionUrl" placeholder="http://homeassistant.local:8123/lovelace/cam">
         </div>
       </div>
 
       <div class="row" style="justify-content: space-between; margin-top: 6px;">
         <div class="row">
-          <label class="check-item" style="margin:0;"><input type="checkbox" id="ntfWake" checked> Sveglia schermo</label>
-          <label class="check-item" style="margin:0;"><input type="checkbox" id="ntfSpeak"> Leggi con TTS</label>
+          <label class="check-item" style="margin:0;"><input type="checkbox" id="ntfWake" checked> <span data-i18n="chkNtfWake">Wake screen</span></label>
+          <label class="check-item" style="margin:0;"><input type="checkbox" id="ntfSpeak"> <span data-i18n="chkNtfSpeak">Read aloud (TTS)</span></label>
         </div>
-        <button class="primary" onclick="sendCustomNotify()">Invia Pop-up</button>
+        <button class="primary" onclick="sendCustomNotify()" data-i18n="btnSendPopup">Send Pop-up</button>
       </div>
     </section>
+  </div>
 
-    <!-- SISTEMA, RIAVVIO & AGGIORNAMENTO OTA (DEVICE OWNER) -->
-    <section class="card full">
+  <!-- SECTION 4: SETTINGS & ADDITIONAL SETTINGS -->
+  <div id="secSettings" class="section-pane">
+    <section class="card">
       <h2>
-        <span>Sistema, Riavvio &amp; Aggiornamento OTA (Device Owner)</span>
-        <span class="row">
-          <span class="badge"><span class="dot" id="dotDeviceOwner"></span><span id="lblDeviceOwner">Device Owner: --</span></span>
-          <span class="badge" id="lblOtaStatus">OTA: idle</span>
-        </span>
-      </h2>
-
-      <div class="row" style="margin-bottom:14px;">
-        <button onclick="systemAction('/api/system/restart-app', 'Riavviare l\'app WallPanel?')">↻ Riavvia App WallPanel</button>
-        <button onclick="systemAction('/api/system/lock', null)">🔒 Blocca / Spegni Schermo</button>
-        <button class="danger" onclick="systemAction('/api/system/reboot', 'Vuoi davvero RIAVVIARE completamente il tablet?')">⏻ Riavvia Tablet (Device Owner)</button>
-      </div>
-
-      <div class="sub-title">Aggiornamento APK OTA (silenzioso se Device Owner è attivo)</div>
-      <div class="row" style="margin-bottom:10px;">
-        <input type="file" id="otaFileInput" accept=".apk" style="flex:1 1 260px; padding:7px; background:var(--bg); border:1px solid var(--border); border-radius:8px; color:var(--text);">
-        <button class="primary" id="btnOtaUpload" onclick="uploadOtaApk()">⬆ Carica e Installa APK</button>
-      </div>
-
-      <div class="row">
-        <input type="url" id="otaUrlInput" class="grow" placeholder="Oppure URL diretto a un file .apk (es. http://192.168.1.x:8000/WallPanel.apk)">
-        <button onclick="installOtaUrl()">Installa da URL</button>
-      </div>
-
-      <details style="margin-top:12px; padding:10px 12px; background:var(--bg);">
-        <summary style="font-size:0.84rem;">Come attivare Device Owner (1 sola volta via cavo USB, senza root)</summary>
-        <p style="font-size:0.8rem; color:var(--muted); margin:8px 0 6px;">
-          Su Android, prima di lanciare il comando rimuovi temporaneamente gli account Google/Mi dal tablet (potrai riaggiungerli subito dopo), abilita <strong>Debug USB</strong> e <strong>Debug USB (Impostazioni di sicurezza)</strong> su HyperOS, poi esegui dal PC:
-        </p>
-        <pre style="margin:0;">adb shell dpm set-device-owner xyz.wallpanel.app/.admin.WallPanelAdminReceiver</pre>
-      </details>
-    </section>
-
-    <!-- IMPOSTAZIONI REMOTE & ADDITIONAL SETTINGS -->
-    <section class="card full">
-      <h2>
-        <span>Impostazioni &amp; Additional Settings</span>
-        <button class="primary small" onclick="saveSettings()">Salva tutto</button>
+        <span data-i18n="secSetTitle">Settings &amp; Additional Settings</span>
+        <button class="primary small" onclick="saveSettings()" data-i18n="btnSaveAll">Save all</button>
       </h2>
 
       <div class="tabs">
-        <button class="tab-btn active" onclick="switchSettingsTab('tabMqtt', this)">MQTT &amp; Home Assistant</button>
-        <button class="tab-btn" onclick="switchSettingsTab('tabHttp', this)">HTTP &amp; MJPEG</button>
-        <button class="tab-btn" onclick="switchSettingsTab('tabCamera', this)">Fotocamera / Movimento / Volto / QR</button>
-        <button class="tab-btn" onclick="switchSettingsTab('tabSensors', this)">Sensori</button>
-        <button class="tab-btn" onclick="switchSettingsTab('tabScreen', this)">Schermo &amp; Screensaver</button>
-        <button class="tab-btn" onclick="switchSettingsTab('tabGeneral', this)">Generale &amp; Pulsante</button>
+        <button class="tab-btn active" onclick="switchSettingsTab('tabMqtt', this)" data-i18n="tabMqtt">MQTT &amp; Home Assistant</button>
+        <button class="tab-btn" onclick="switchSettingsTab('tabHttp', this)" data-i18n="tabHttp">HTTP &amp; MJPEG</button>
+        <button class="tab-btn" onclick="switchSettingsTab('tabCamera', this)" data-i18n="tabCamera">Camera / Motion / Face / QR</button>
+        <button class="tab-btn" onclick="switchSettingsTab('tabSensors', this)" data-i18n="tabSensors">Sensors</button>
+        <button class="tab-btn" onclick="switchSettingsTab('tabScreen', this)" data-i18n="tabScreen">Screen &amp; Screensaver</button>
+        <button class="tab-btn" onclick="switchSettingsTab('tabGeneral', this)" data-i18n="tabGeneral">General &amp; Button</button>
       </div>
 
       <!-- TAB MQTT -->
       <div id="tabMqtt" class="tab-pane active">
         <div class="check-grid" style="margin-top:0;">
-          <label class="check-item"><input type="checkbox" id="chkMqttEnabled"> Abilita client MQTT</label>
-          <label class="check-item"><input type="checkbox" id="chkMqttTls"> Connessione TLS/SSL</label>
-          <label class="check-item"><input type="checkbox" id="chkMqttDiscovery"> Home Assistant Discovery</label>
-          <label class="check-item"><input type="checkbox" id="chkMqttLegacy"> Nomi entità legacy (pre-2023.08)</label>
+          <label class="check-item"><input type="checkbox" id="chkMqttEnabled"> <span data-i18n="chkMqttEnabled">Enable MQTT client</span></label>
+          <label class="check-item"><input type="checkbox" id="chkMqttTls"> <span data-i18n="chkMqttTls">TLS/SSL connection</span></label>
+          <label class="check-item"><input type="checkbox" id="chkMqttDiscovery"> <span data-i18n="chkMqttDiscovery">Home Assistant Discovery</span></label>
+          <label class="check-item"><input type="checkbox" id="chkMqttLegacy"> <span data-i18n="chkMqttLegacy">Legacy entity names (pre-2023.08)</span></label>
         </div>
 
         <div class="row">
           <div class="field grow">
-            <label>Broker MQTT (IP o hostname)</label>
+            <label data-i18n="lblMqttBroker">MQTT Broker (IP or hostname)</label>
             <input type="text" id="setMqttBroker" placeholder="192.168.1.10">
           </div>
           <div class="field" style="flex:0 1 130px;">
-            <label>Porta</label>
+            <label data-i18n="lblPort">Port</label>
             <input type="number" id="setMqttPort" min="1" max="65535" value="1883">
           </div>
           <div class="field" style="flex:0 1 150px;">
-            <label>Versione MQTT</label>
+            <label data-i18n="lblMqttVersion">MQTT Version</label>
             <select id="setMqttVersion">
               <option value="5.0">MQTT 5.0</option>
               <option value="3.1.1">MQTT 3.1.1</option>
@@ -720,33 +819,33 @@
         <div class="row">
           <div class="field grow">
             <label>Base Topic</label>
-            <input type="text" id="setMqttBaseTopic" placeholder="wallpanel/mipad5/">
+            <input type="text" id="setMqttBaseTopic" placeholder="wallpanel/mywallpanel/">
           </div>
           <div class="field grow">
             <label>Client ID</label>
-            <input type="text" id="setMqttClientId" placeholder="mipad5">
+            <input type="text" id="setMqttClientId" placeholder="wallpanel">
           </div>
         </div>
 
         <div class="row">
           <div class="field grow">
-            <label>Username MQTT</label>
-            <input type="text" id="setMqttUser" placeholder="Opzionale">
+            <label data-i18n="lblMqttUser">MQTT Username</label>
+            <input type="text" id="setMqttUser" data-i18n-placeholder="phOptShort" placeholder="Optional">
           </div>
           <div class="field grow">
-            <label>Password MQTT</label>
-            <input type="password" id="setMqttPass" placeholder="Opzionale">
+            <label data-i18n="lblMqttPass">MQTT Password</label>
+            <input type="password" id="setMqttPass" data-i18n-placeholder="phOptShort" placeholder="Optional">
           </div>
         </div>
 
         <div class="row">
           <div class="field grow">
-            <label>Discovery Topic Home Assistant</label>
+            <label data-i18n="lblMqttDiscTopic">Home Assistant Discovery Topic</label>
             <input type="text" id="setMqttDiscoveryTopic" placeholder="homeassistant">
           </div>
           <div class="field grow">
-            <label>Nome dispositivo Home Assistant</label>
-            <input type="text" id="setHaName" placeholder="WallPanel Mi Pad 5">
+            <label data-i18n="lblHaName">Home Assistant Device Name</label>
+            <input type="text" id="setHaName" placeholder="WallPanel Tablet">
           </div>
         </div>
       </div>
@@ -754,21 +853,21 @@
       <!-- TAB HTTP & MJPEG -->
       <div id="tabHttp" class="tab-pane">
         <div class="check-grid" style="margin-top:0;">
-          <label class="check-item"><input type="checkbox" id="chkHttpRest"> REST API &amp; Pannello Web attivi</label>
-          <label class="check-item"><input type="checkbox" id="chkHttpMjpeg"> Streaming fotocamera MJPEG</label>
+          <label class="check-item"><input type="checkbox" id="chkHttpRest"> <span data-i18n="chkHttpRest">REST API &amp; Web Panel enabled</span></label>
+          <label class="check-item"><input type="checkbox" id="chkHttpMjpeg"> <span data-i18n="chkHttpMjpeg">MJPEG camera streaming</span></label>
         </div>
 
         <div class="row">
           <div class="field" style="flex:0 1 180px;">
-            <label>Porta HTTP</label>
+            <label data-i18n="lblHttpPort">HTTP Port</label>
             <input type="number" id="setHttpPort" min="1024" max="65535" value="2971">
           </div>
-          <div class="field" style="flex:0 1 200px;">
-            <label>Max stream MJPEG simultanei</label>
+          <div class="field" style="flex:0 1 220px;">
+            <label data-i18n="lblMjpegMax">Max concurrent MJPEG streams</label>
             <input type="number" id="setHttpMjpegMax" min="1" max="10" value="1">
           </div>
           <div class="field grow">
-            <label>URL Stream MJPEG &amp; Snapshot</label>
+            <label data-i18n="lblMjpegUrls">MJPEG Stream &amp; Snapshot URLs</label>
             <div class="current-url-box" style="margin:0;">
               Stream: <a id="linkMjpegStream" href="/camera/stream" target="_blank" style="color:var(--accent);">/camera/stream</a><br>
               Snapshot: <a id="linkCameraSnapshot" href="/camera/snapshot" target="_blank" style="color:var(--accent);">/camera/snapshot</a>
@@ -780,13 +879,13 @@
       <!-- TAB CAMERA / MOTION / FACE / QR -->
       <div id="tabCamera" class="tab-pane">
         <div class="check-grid" style="margin-top:0;">
-          <label class="check-item"><input type="checkbox" id="chkCamEnabled"> Abilita Fotocamera</label>
-          <label class="check-item"><input type="checkbox" id="chkCamQr"> Lettore QR Code</label>
+          <label class="check-item"><input type="checkbox" id="chkCamEnabled"> <span data-i18n="chkCamEnabled">Enable Camera</span></label>
+          <label class="check-item"><input type="checkbox" id="chkCamQr"> <span data-i18n="chkCamQr">QR Code Reader</span></label>
         </div>
 
         <div class="row">
           <div class="field grow">
-            <label>Fotocamera (ID)</label>
+            <label data-i18n="lblCamId">Camera (ID)</label>
             <select id="setCamId">
               <option value="0">Camera 0</option>
               <option value="1">Camera 1</option>
@@ -797,9 +896,9 @@
             <input type="number" id="setCamFps" min="1" max="30" value="15">
           </div>
           <div class="field" style="flex:0 1 180px;">
-            <label>Rotazione immagine</label>
+            <label data-i18n="lblCamRotate">Image rotation</label>
             <select id="setCamRotate">
-              <option value="0">0° (Normale)</option>
+              <option value="0" data-i18n="rot0">0° (Normal)</option>
               <option value="-90">-90°</option>
               <option value="90">90°</option>
               <option value="-180">-180°</option>
@@ -807,36 +906,36 @@
           </div>
         </div>
 
-        <div class="sub-title">Rilevamento Movimento</div>
+        <div class="sub-title" data-i18n="subMotion">Motion Detection</div>
         <div class="check-grid" style="margin-top:0;">
-          <label class="check-item"><input type="checkbox" id="chkMotionEnabled"> Abilita Movimento</label>
-          <label class="check-item"><input type="checkbox" id="chkMotionWake"> Sveglia schermo su movimento</label>
-          <label class="check-item"><input type="checkbox" id="chkMotionBright"> Ripristina luminosità su movimento</label>
+          <label class="check-item"><input type="checkbox" id="chkMotionEnabled"> <span data-i18n="chkMotionEnabled">Enable Motion</span></label>
+          <label class="check-item"><input type="checkbox" id="chkMotionWake"> <span data-i18n="chkMotionWake">Wake screen on motion</span></label>
+          <label class="check-item"><input type="checkbox" id="chkMotionBright"> <span data-i18n="chkMotionBright">Restore brightness on motion</span></label>
         </div>
         <div class="row">
           <div class="field grow">
-            <label>Reset stato movimento (secondi)</label>
+            <label data-i18n="lblMotionReset">Motion reset time (seconds)</label>
             <input type="number" id="setMotionReset" min="1" max="3600" value="30">
           </div>
           <div class="field grow">
-            <label>Sensibilità / Leniency (1–100)</label>
+            <label data-i18n="lblMotionLeniency">Sensitivity / Leniency (1–100)</label>
             <input type="number" id="setMotionLeniency" min="1" max="100" value="20">
           </div>
           <div class="field grow">
-            <label>Luminosità minima (Min Luma)</label>
+            <label data-i18n="lblMotionLuma">Min brightness (Min Luma)</label>
             <input type="number" id="setMotionMinLuma" min="0" max="10000" value="1000">
           </div>
         </div>
 
-        <div class="sub-title">Rilevamento Volto</div>
+        <div class="sub-title" data-i18n="subFace">Face Detection</div>
         <div class="check-grid" style="margin-top:0;">
-          <label class="check-item"><input type="checkbox" id="chkFaceEnabled"> Abilita Volto</label>
-          <label class="check-item"><input type="checkbox" id="chkFaceWake"> Sveglia schermo su volto</label>
-          <label class="check-item"><input type="checkbox" id="chkFaceRot"> Controlla rotazione volto</label>
+          <label class="check-item"><input type="checkbox" id="chkFaceEnabled"> <span data-i18n="chkFaceEnabled">Enable Face</span></label>
+          <label class="check-item"><input type="checkbox" id="chkFaceWake"> <span data-i18n="chkFaceWake">Wake screen on face</span></label>
+          <label class="check-item"><input type="checkbox" id="chkFaceRot"> <span data-i18n="chkFaceRot">Check face rotation</span></label>
         </div>
         <div class="row">
           <div class="field" style="flex:0 1 220px;">
-            <label>Dimensione minima volto (%)</label>
+            <label data-i18n="lblFaceSize">Minimum face size (%)</label>
             <input type="number" id="setFaceSize" min="0" max="100" value="0">
           </div>
         </div>
@@ -845,17 +944,17 @@
       <!-- TAB SENSORS -->
       <div id="tabSensors" class="tab-pane">
         <div class="check-grid" style="margin-top:0;">
-          <label class="check-item"><input type="checkbox" id="chkSensorsEnabled"> Abilita invio sensori via MQTT</label>
+          <label class="check-item"><input type="checkbox" id="chkSensorsEnabled"> <span data-i18n="chkSensorsEnabled">Publish device sensors via MQTT</span></label>
         </div>
         <div class="row">
           <div class="field" style="flex:0 1 240px;">
-            <label>Frequenza invio sensori (secondi)</label>
+            <label data-i18n="lblSensorFreq">Sensor publish interval (seconds)</label>
             <input type="number" id="setSensorFreq" min="5" max="86400" value="60">
           </div>
           <div class="field grow">
-            <label>Sensori rilevati su questo dispositivo</label>
+            <label data-i18n="lblDetectedSensors">Detected sensors on this device</label>
             <div id="sensorChips" class="sensor-chips">
-              <span class="badge">Batteria (%)</span>
+              <span class="badge">Battery (%)</span>
             </div>
           </div>
         </div>
@@ -865,84 +964,669 @@
       <div id="tabScreen" class="tab-pane">
         <div class="row">
           <div class="field grow">
-            <label>Timeout inattività screensaver (secondi)</label>
+            <label data-i18n="lblInactivity">Screensaver inactivity timeout (seconds)</label>
             <input type="number" id="setInactivitySec" min="5" max="86400" value="300">
           </div>
           <div class="field grow">
-            <label>Riduzione luminosità screensaver (%)</label>
+            <label data-i18n="lblDimVal">Screensaver brightness dim (%)</label>
             <input type="number" id="setDimValue" min="0" max="99" value="25">
           </div>
           <div class="field grow">
-            <label>Rotazione sfondo screensaver (minuti)</label>
+            <label data-i18n="lblImgRot">Wallpaper rotation interval (minutes)</label>
             <input type="number" id="setImgRotation" min="1" max="1440" value="15">
           </div>
         </div>
 
         <div class="field">
-          <label>URL Screensaver Web (se attivo)</label>
+          <label data-i18n="lblWebSaverUrl">Web Screensaver URL (if enabled)</label>
           <input type="url" id="setWebScreensaverUrl" placeholder="https://...">
         </div>
 
         <div class="check-grid">
-          <label class="check-item"><input type="checkbox" id="chkClockSaver"> Screensaver Orologio</label>
-          <label class="check-item"><input type="checkbox" id="chkDimSaver"> Screensaver Dim (abbassa luce)</label>
-          <label class="check-item"><input type="checkbox" id="chkWallSaver"> Screensaver Sfondo (Wallpaper)</label>
-          <label class="check-item"><input type="checkbox" id="chkWebSaver"> Screensaver Pagina Web</label>
-          <label class="check-item"><input type="checkbox" id="chkUseBright"> Controllo luminosità di sistema</label>
+          <label class="check-item"><input type="checkbox" id="chkClockSaver"> <span data-i18n="chkClockSaver">Clock Screensaver</span></label>
+          <label class="check-item"><input type="checkbox" id="chkDimSaver"> <span data-i18n="chkDimSaver">Dim Screensaver</span></label>
+          <label class="check-item"><input type="checkbox" id="chkWallSaver"> <span data-i18n="chkWallSaver">Wallpaper Screensaver</span></label>
+          <label class="check-item"><input type="checkbox" id="chkWebSaver"> <span data-i18n="chkWebSaver">Web Page Screensaver</span></label>
+          <label class="check-item"><input type="checkbox" id="chkUseBright"> <span data-i18n="chkUseBright">System brightness control</span></label>
         </div>
       </div>
 
       <!-- TAB GENERAL & SETTINGS BUTTON -->
       <div id="tabGeneral" class="tab-pane">
         <div class="check-grid" style="margin-top:0;">
-          <label class="check-item"><input type="checkbox" id="chkStartOnBoot"> Avvia automaticamente al boot</label>
-          <label class="check-item"><input type="checkbox" id="chkHwAccel"> Accelerazione hardware WebView</label>
-          <label class="check-item"><input type="checkbox" id="chkShowActivity"> Mostra barra caricamento pagina</label>
-          <label class="check-item"><input type="checkbox" id="chkRefresh"> Pull-to-refresh abilitato</label>
-          <label class="check-item"><input type="checkbox" id="chkRefreshDisc"> Ricarica su riconnessione Wi-Fi</label>
-          <label class="check-item"><input type="checkbox" id="chkIgnoreSsl"> Ignora errori SSL</label>
-          <label class="check-item"><input type="checkbox" id="chkRequirePin"> Richiedi PIN per aprire Impostazioni</label>
-          <label class="check-item"><input type="checkbox" id="chkBtnTransparent"> Pulsante impostazioni trasparente</label>
-          <label class="check-item"><input type="checkbox" id="chkBtnDisabled"> Nascondi pulsante impostazioni</label>
+          <label class="check-item"><input type="checkbox" id="chkStartOnBoot"> <span data-i18n="chkStartOnBoot">Start automatically on boot</span></label>
+          <label class="check-item"><input type="checkbox" id="chkHwAccel"> <span data-i18n="chkHwAccel">WebView hardware acceleration</span></label>
+          <label class="check-item"><input type="checkbox" id="chkShowActivity"> <span data-i18n="chkShowActivity">Show page loading bar</span></label>
+          <label class="check-item"><input type="checkbox" id="chkRefresh"> <span data-i18n="chkRefresh">Pull-to-refresh enabled</span></label>
+          <label class="check-item"><input type="checkbox" id="chkRefreshDisc"> <span data-i18n="chkRefreshDisc">Reload on Wi-Fi reconnect</span></label>
+          <label class="check-item"><input type="checkbox" id="chkIgnoreSsl"> <span data-i18n="chkIgnoreSsl">Ignore SSL errors</span></label>
+          <label class="check-item"><input type="checkbox" id="chkRequirePin"> <span data-i18n="chkRequirePin">Require PIN to open Settings</span></label>
+          <label class="check-item"><input type="checkbox" id="chkBtnTransparent"> <span data-i18n="chkBtnTransparent">Transparent settings button</span></label>
+          <label class="check-item"><input type="checkbox" id="chkBtnDisabled"> <span data-i18n="chkBtnDisabled">Hide settings button</span></label>
         </div>
 
         <div class="row">
-          <div class="field" style="flex:0 1 200px;">
-            <label>Posizione pulsante impostazioni</label>
+          <div class="field" style="flex:0 1 210px;">
+            <label data-i18n="lblBtnLoc">Settings button position</label>
             <select id="setBtnLocation">
-              <option value="0">In basso a destra</option>
-              <option value="1">In basso a sinistra</option>
-              <option value="2">In alto a destra</option>
-              <option value="3">In alto a sinistra</option>
+              <option value="0" data-i18n="locBR">Bottom right</option>
+              <option value="1" data-i18n="locBL">Bottom left</option>
+              <option value="2" data-i18n="locTR">Top right</option>
+              <option value="3" data-i18n="locTL">Top left</option>
             </select>
           </div>
           <div class="field" style="flex:0 1 160px;">
-            <label>PIN Impostazioni (4 cifre)</label>
+            <label data-i18n="lblPinCode">Settings PIN (4 digits)</label>
             <input type="text" id="setSettingsCode" maxlength="4" pattern="[0-9]{4}" placeholder="1234">
           </div>
           <div class="field grow">
-            <label>User Agent personalizzato (opzionale)</label>
-            <input type="text" id="setUserAgent" placeholder="Lascia vuoto per default Android WebView">
+            <label data-i18n="lblUserAgent">Custom User Agent (optional)</label>
+            <input type="text" id="setUserAgent" data-i18n-placeholder="phUserAgent" placeholder="Leave empty for Android WebView default">
           </div>
         </div>
       </div>
     </section>
   </div>
 
-  <details>
-    <summary>Riferimento rapido API REST &amp; Home Assistant</summary>
-    <p style="font-size:0.84rem; color:var(--muted);">
-      Tutte le chiamate REST sono disponibili su <code id="apiBaseUrl">http://&lt;ip&gt;:2971</code>. Con <strong>MQTT Discovery</strong> attivo nelle impostazioni MQTT, Home Assistant crea automaticamente entità native (<code>text</code>, <code>select</code> per le plance, <code>number</code>, <code>switch</code>, <code>button</code>, <code>sensor</code>, <code>binary_sensor</code>).
-    </p>
-    <pre id="apiExamples"></pre>
-  </details>
+  <!-- SECTION 5: SYSTEM, REBOOT & OTA -->
+  <div id="secSystem" class="section-pane">
+    <section class="card">
+      <h2>
+        <span data-i18n="secSysTitle">System, Reboot &amp; OTA Updates (Device Owner)</span>
+        <span class="row">
+          <span class="badge"><span class="dot" id="dotDeviceOwner"></span><span id="lblDeviceOwner">Device Owner: --</span></span>
+          <span class="badge" id="lblOtaStatus">OTA: idle</span>
+        </span>
+      </h2>
+
+      <div class="row" style="margin-bottom:14px;">
+        <button onclick="systemAction('/api/system/restart-app', t('confirmRestartApp'))" data-i18n="btnRestartApp">&#8635; Restart WallPanel App</button>
+        <button onclick="systemAction('/api/system/lock', null)" data-i18n="btnLockScreen">&#128274; Lock / Screen Off</button>
+        <button class="danger" onclick="systemAction('/api/system/reboot', t('confirmReboot'))" data-i18n="btnRebootTablet">&#9211; Reboot Tablet (Device Owner)</button>
+      </div>
+
+      <div class="sub-title" data-i18n="subOta">OTA APK Update (silent when Device Owner is active)</div>
+      <div class="row" style="margin-bottom:10px;">
+        <input type="file" id="otaFileInput" accept=".apk" style="flex:1 1 260px; padding:7px; background:var(--bg); border:1px solid var(--border); border-radius:8px; color:var(--text);">
+        <button class="primary" id="btnOtaUpload" onclick="uploadOtaApk()" data-i18n="btnOtaUpload">&#8679; Upload &amp; Install APK</button>
+      </div>
+
+      <div class="row">
+        <input type="url" id="otaUrlInput" class="grow" data-i18n-placeholder="phOtaUrl" placeholder="Or direct URL to an .apk file (e.g. http://192.168.1.x:8000/WallPanel.apk)">
+        <button onclick="installOtaUrl()" data-i18n="btnOtaUrl">Install from URL</button>
+      </div>
+
+      <details>
+        <summary data-i18n="sumDeviceOwner">How to enable Device Owner (one-time via USB ADB, no root required)</summary>
+        <p style="font-size:0.82rem; color:var(--muted); margin:8px 0 6px;" data-i18n="descDeviceOwner">
+          On Android, temporarily remove user accounts (Google / vendor accounts) before running the command (you can re-add them right after), enable USB Debugging, then run from your computer:
+        </p>
+        <pre style="margin:0;">adb shell dpm set-device-owner xyz.wallpanel.app/.admin.WallPanelAdminReceiver</pre>
+      </details>
+
+      <details>
+        <summary data-i18n="sumApiRef">REST API &amp; Home Assistant Quick Reference</summary>
+        <p style="font-size:0.82rem; color:var(--muted);" id="apiIntroText"></p>
+        <pre id="apiExamples"></pre>
+      </details>
+    </section>
+  </div>
 </div>
 
 <div id="toast"></div>
 
 <script>
+const I18N = {
+  en: {
+    pageTitle: 'WallPanel — Remote Control',
+    appTitle: 'WallPanel — Remote Control',
+    connecting: 'Connecting to tablet...',
+    unreachable: 'Tablet unreachable',
+    refresh: 'Refresh',
+    navDashboards: 'Dashboards',
+    navControls: 'Controls & Audio',
+    navNotifications: 'Notifications',
+    navSettings: 'Settings',
+    navSystem: 'System & OTA',
+    screenOn: 'Screen ON',
+    screenOff: 'Screen OFF',
+    screensaver: 'Screensaver',
+    battery: 'Battery',
+    secDashTitle: 'Dashboards & URL Switcher',
+    btnBack: '← Back',
+    btnForward: 'Forward →',
+    btnReload: '↻ Reload',
+    btnHome: '⌂ Home',
+    btnClearCache: 'Clear cache',
+    btnDeviceSettings: '⚙ Tablet Settings',
+    lblActiveUrl: 'Active URL:',
+    lblLaunchUrl: 'Launch Home URL:',
+    btnOpenNow: 'Open now',
+    btnSetHome: 'Set as Home',
+    lblSavedPresets: 'Saved dashboards (also synced with Home Assistant as select.dashboard_preset)',
+    lblAddPreset: 'Add new dashboard preset',
+    phPresetName: 'Name (e.g. Climate, Cameras, Energy)',
+    phPresetUrl: 'Dashboard URL',
+    btnUseCurrentUrl: 'Use current URL',
+    btnAdd: '+ Add',
+    homePresetTitle: '⌂ Home (Launch)',
+    notConfigured: 'Not configured',
+    btnOpenHome: 'Open Home',
+    btnOpen: 'Open',
+    btnMakeHome: 'Set Home',
+    btnRemove: 'Remove',
+    cardDisplayTitle: 'Display & Audio',
+    lblBrightness: 'Screen brightness',
+    lblVolume: 'Media volume',
+    lblZoom: 'WebView page zoom',
+    tglWake: 'Wake screen',
+    tglScreensaver: 'Screensaver',
+    tglPreventSleep: 'Keep awake',
+    tglFullscreen: 'Fullscreen',
+    tglDarkTheme: 'Dark theme',
+    tglCamera: 'Camera',
+    cardCommTitle: 'Communication & Quick Actions',
+    lblTts: 'Text-to-Speech (TTS)',
+    phSpeak: 'e.g. Someone is at the front door',
+    btnSpeak: 'Speak',
+    lblAlert: 'On-screen Alert Popup',
+    phAlert: 'Alert message text',
+    btnShow: 'Show',
+    btnClose: 'Close',
+    lblToast: 'Short Notification (Toast)',
+    phToast: 'Quick toast text',
+    btnSend: 'Send',
+    lblLaunchApp: 'Launch External App (Android package name)',
+    btnLaunch: 'Launch',
+    lblEvalJs: 'Execute JavaScript in Dashboard',
+    btnRunJs: 'Run JS',
+    secNotifTitle: 'On-Screen Pop-up Notifications (Appliances & Events)',
+    activeCount: 'Active',
+    btnClearAll: 'Dismiss all',
+    activeVisibleLbl: 'Currently visible pop-ups on tablet',
+    sticky: 'Sticky',
+    lblQuickTest: '1-Click Quick Test',
+    qWasher: '🧺 Washer Done',
+    qDishwasher: '🍽️ Dishwasher Done',
+    qDryer: '👕 Dryer Ready',
+    qDoorbell: '🔔 Doorbell',
+    qAlarm: '🚨 Water / Alarm',
+    lblNtfTitle: 'Title',
+    phNtfTitle: 'e.g. Washing machine done',
+    lblNtfId: 'ID / Tag (optional)',
+    phNtfId: 'e.g. washer',
+    lblNtfMsg: 'Message',
+    phNtfMsg: 'e.g. The wash cycle has finished.',
+    lblNtfIcon: 'Icon',
+    icWasher: '🧺 Washing Machine (washing_machine)',
+    icDishwasher: '🍽️ Dishwasher (dishwasher)',
+    icDryer: '👕 Dryer (dryer)',
+    icOven: '♨️ Oven / Kitchen (oven)',
+    icRobot: '🤖 Robot Vacuum (robot)',
+    icBell: '🔔 Doorbell (bell)',
+    icDoor: '🚪 Door / Window (door)',
+    icCamera: '📷 Camera (camera)',
+    icWater: '💧 Water / Leak (water)',
+    icEnergy: '⚡ Energy (energy)',
+    icWeather: '🌧️ Weather (weather)',
+    icPackage: '📦 Package / Delivery (package)',
+    icAlarm: '🚨 Alarm (alarm)',
+    icWarning: '⚠️ Warning (warning)',
+    icSuccess: '✅ Completed (success)',
+    icInfo: 'ℹ️ Info (info)',
+    lblNtfStyle: 'Style / Color',
+    stSuccess: 'Green (success)',
+    stInfo: 'Blue (info)',
+    stWarning: 'Amber (warning)',
+    stAlert: 'Red (alert)',
+    stPurple: 'Purple (purple)',
+    lblNtfPos: 'Position',
+    posTop: 'Top banner (top)',
+    posCenter: 'Centered pop-up (center)',
+    posBottom: 'Bottom banner (bottom)',
+    lblNtfDur: 'Duration sec (0 = sticky)',
+    lblNtfSound: 'Sound',
+    sndChime: 'Notification (chime)',
+    sndAlert: 'Alarm (alert)',
+    sndNone: 'Silent (none)',
+    lblNtfActLbl: 'Action button label (optional, e.g. Open Camera)',
+    phOptional: 'Leave empty if unused',
+    lblNtfActUrl: 'Action URL (optional)',
+    chkNtfWake: 'Wake screen',
+    chkNtfSpeak: 'Read aloud (TTS)',
+    btnSendPopup: 'Send Pop-up',
+    secSetTitle: 'Settings & Additional Settings',
+    btnSaveAll: 'Save all',
+    tabMqtt: 'MQTT & Home Assistant',
+    tabHttp: 'HTTP & MJPEG',
+    tabCamera: 'Camera / Motion / Face / QR',
+    tabSensors: 'Sensors',
+    tabScreen: 'Screen & Screensaver',
+    tabGeneral: 'General & Button',
+    chkMqttEnabled: 'Enable MQTT client',
+    chkMqttTls: 'TLS/SSL connection',
+    chkMqttDiscovery: 'Home Assistant Discovery',
+    chkMqttLegacy: 'Legacy entity names (pre-2023.08)',
+    lblMqttBroker: 'MQTT Broker (IP or hostname)',
+    lblPort: 'Port',
+    lblMqttVersion: 'MQTT Version',
+    lblMqttUser: 'MQTT Username',
+    lblMqttPass: 'MQTT Password',
+    phOptShort: 'Optional',
+    lblMqttDiscTopic: 'Home Assistant Discovery Topic',
+    lblHaName: 'Home Assistant Device Name',
+    chkHttpRest: 'REST API & Web Panel enabled',
+    chkHttpMjpeg: 'MJPEG camera streaming',
+    lblHttpPort: 'HTTP Port',
+    lblMjpegMax: 'Max concurrent MJPEG streams',
+    lblMjpegUrls: 'MJPEG Stream & Snapshot URLs',
+    chkCamEnabled: 'Enable Camera',
+    chkCamQr: 'QR Code Reader',
+    lblCamId: 'Camera (ID)',
+    lblCamRotate: 'Image rotation',
+    rot0: '0° (Normal)',
+    subMotion: 'Motion Detection',
+    chkMotionEnabled: 'Enable Motion',
+    chkMotionWake: 'Wake screen on motion',
+    chkMotionBright: 'Restore brightness on motion',
+    lblMotionReset: 'Motion reset time (seconds)',
+    lblMotionLeniency: 'Sensitivity / Leniency (1–100)',
+    lblMotionLuma: 'Min brightness (Min Luma)',
+    subFace: 'Face Detection',
+    chkFaceEnabled: 'Enable Face',
+    chkFaceWake: 'Wake screen on face',
+    chkFaceRot: 'Check face rotation',
+    lblFaceSize: 'Minimum face size (%)',
+    chkSensorsEnabled: 'Publish device sensors via MQTT',
+    lblSensorFreq: 'Sensor publish interval (seconds)',
+    lblDetectedSensors: 'Detected sensors on this device',
+    lblInactivity: 'Screensaver inactivity timeout (seconds)',
+    lblDimVal: 'Screensaver brightness dim (%)',
+    lblImgRot: 'Wallpaper rotation interval (minutes)',
+    lblWebSaverUrl: 'Web Screensaver URL (if enabled)',
+    chkClockSaver: 'Clock Screensaver',
+    chkDimSaver: 'Dim Screensaver',
+    chkWallSaver: 'Wallpaper Screensaver',
+    chkWebSaver: 'Web Page Screensaver',
+    chkUseBright: 'System brightness control',
+    chkStartOnBoot: 'Start automatically on boot',
+    chkHwAccel: 'WebView hardware acceleration',
+    chkShowActivity: 'Show page loading bar',
+    chkRefresh: 'Pull-to-refresh enabled',
+    chkRefreshDisc: 'Reload on Wi-Fi reconnect',
+    chkIgnoreSsl: 'Ignore SSL errors',
+    chkRequirePin: 'Require PIN to open Settings',
+    chkBtnTransparent: 'Transparent settings button',
+    chkBtnDisabled: 'Hide settings button',
+    lblBtnLoc: 'Settings button position',
+    locBR: 'Bottom right',
+    locBL: 'Bottom left',
+    locTR: 'Top right',
+    locTL: 'Top left',
+    lblPinCode: 'Settings PIN (4 digits)',
+    lblUserAgent: 'Custom User Agent (optional)',
+    phUserAgent: 'Leave empty for Android WebView default',
+    secSysTitle: 'System, Reboot & OTA Updates (Device Owner)',
+    doActive: 'Device Owner: ACTIVE',
+    doAdminOnly: 'Device Admin (lock only)',
+    doInactive: 'Device Owner: INACTIVE',
+    btnRestartApp: '↻ Restart WallPanel App',
+    btnLockScreen: '🔒 Lock / Screen Off',
+    btnRebootTablet: '⏻ Reboot Tablet (Device Owner)',
+    confirmRestartApp: 'Restart the WallPanel app?',
+    confirmReboot: 'Are you sure you want to REBOOT the tablet?',
+    subOta: 'OTA APK Update (silent when Device Owner is active)',
+    btnOtaUpload: '⬆ Upload & Install APK',
+    uploading: 'Uploading',
+    phOtaUrl: 'Or direct URL to an .apk file (e.g. http://192.168.1.x:8000/WallPanel.apk)',
+    btnOtaUrl: 'Install from URL',
+    sumDeviceOwner: 'How to enable Device Owner (one-time via USB ADB, no root required)',
+    descDeviceOwner: 'On Android, temporarily remove user accounts (Google / vendor accounts) before running the command (you can re-add them right after), enable USB Debugging, then run from your computer:',
+    sumApiRef: 'REST API & Home Assistant Quick Reference',
+    apiIntroHtml: (base) => `All REST endpoints are available at <code>${base}</code>. With <strong>MQTT Discovery</strong> enabled, Home Assistant automatically creates native entities (<code>text</code>, <code>select</code> for dashboards, <code>number</code>, <code>switch</code>, <code>button</code>, <code>sensor</code>, <code>binary_sensor</code>).`,
+    toastCmdOk: 'Command executed',
+    toastCmdFail: 'Command failed',
+    toastConnErr: 'Connection error to tablet',
+    toastUrlReq: 'Enter a valid URL',
+    toastTextReq: 'Enter some text',
+    toastPresetsSaved: 'Dashboards saved and synced',
+    toastPresetsErr: 'Error saving dashboards',
+    toastNetErr: 'Network error',
+    toastPresetReq: 'Enter both name and URL',
+    toastSettingsSaved: 'Settings saved and applied',
+    toastSettingsErr: 'Error saving settings',
+    toastPortChanged: (p) => `Port changed to ${p}, reload on :${p}`,
+    toastPopupSent: 'Pop-up sent to tablet',
+    toastPopupErr: 'Failed to send pop-up',
+    toastPopupReq: 'Enter at least a title or message',
+    toastNotifCleared: 'Notifications dismissed',
+    toastOtaUrlReq: 'Enter a valid .apk URL',
+    toastOtaStarted: 'OTA started',
+    toastOtaErr: 'OTA error',
+    toastOtaUrlErr: 'Error sending OTA URL',
+    toastOtaFileReq: 'Select an .apk file first',
+    toastOtaResp: 'Response received from tablet',
+    toastOtaNetErr: 'Network error during APK upload',
+    defaultNtfTitle: 'Washing Machine Done',
+    defaultNtfId: 'washer',
+    defaultNtfMsg: 'The laundry cycle has finished!',
+    quickPresets: {
+      washer: { id: 'washer', title: 'Washing Machine Done', message: 'The wash cycle has finished. Time to hang the laundry!', icon: 'washing_machine', type: 'success', position: 'top', duration: 0, sound: 'chime', wake: true },
+      dishwasher: { id: 'dishwasher', title: 'Dishwasher Done', message: 'Cycle completed, dishes are ready.', icon: 'dishwasher', type: 'info', position: 'top', duration: 0, sound: 'chime', wake: true },
+      dryer: { id: 'dryer', title: 'Dryer Ready', message: 'Laundry is dry! Open the door to avoid wrinkles.', icon: 'dryer', type: 'purple', position: 'top', duration: 0, sound: 'chime', wake: true },
+      doorbell: { id: 'doorbell', title: 'Doorbell Ringing', message: 'Someone is at the front entrance.', icon: 'bell', type: 'warning', position: 'center', duration: 20, sound: 'chime', wake: true },
+      alarm: { id: 'alarm', title: 'Alert: Water Leak', message: 'Flood sensor triggered in laundry room!', icon: 'water', type: 'alert', position: 'center', duration: 0, sound: 'alert', wake: true }
+    }
+  },
+  it: {
+    pageTitle: 'WallPanel — Controllo Remoto',
+    appTitle: 'WallPanel — Controllo Remoto',
+    connecting: 'Connessione al tablet in corso...',
+    unreachable: 'Tablet non raggiungibile',
+    refresh: 'Aggiorna',
+    navDashboards: 'Plance',
+    navControls: 'Controlli & Audio',
+    navNotifications: 'Notifiche',
+    navSettings: 'Impostazioni',
+    navSystem: 'Sistema & OTA',
+    screenOn: 'Schermo ON',
+    screenOff: 'Schermo OFF',
+    screensaver: 'Screensaver',
+    battery: 'Batteria',
+    secDashTitle: 'Plance & Cambio URL',
+    btnBack: '← Indietro',
+    btnForward: 'Avanti →',
+    btnReload: '↻ Ricarica',
+    btnHome: '⌂ Home',
+    btnClearCache: 'Svuota cache',
+    btnDeviceSettings: '⚙ Impostazioni tablet',
+    lblActiveUrl: 'URL attiva:',
+    lblLaunchUrl: 'Home di avvio:',
+    btnOpenNow: 'Apri ora',
+    btnSetHome: 'Imposta come Home',
+    lblSavedPresets: 'Plance salvate (sincronizzate anche con Home Assistant come select.dashboard_preset)',
+    lblAddPreset: 'Aggiungi nuova plancia ai preset',
+    phPresetName: 'Nome (es. Clima, Telecamere, Energia)',
+    phPresetUrl: 'URL della plancia',
+    btnUseCurrentUrl: 'Usa URL attuale',
+    btnAdd: '+ Aggiungi',
+    homePresetTitle: '⌂ Home (Avvio)',
+    notConfigured: 'Non configurata',
+    btnOpenHome: 'Apri Home',
+    btnOpen: 'Apri',
+    btnMakeHome: 'Imposta Home',
+    btnRemove: 'Rimuovi',
+    cardDisplayTitle: 'Display & Audio',
+    lblBrightness: 'Luminosità schermo',
+    lblVolume: 'Volume multimediale',
+    lblZoom: 'Zoom pagina WebView',
+    tglWake: 'Sveglia schermo',
+    tglScreensaver: 'Screensaver',
+    tglPreventSleep: 'Sempre acceso',
+    tglFullscreen: 'Fullscreen',
+    tglDarkTheme: 'Tema scuro',
+    tglCamera: 'Fotocamera',
+    cardCommTitle: 'Comunicazione & Azioni rapide',
+    lblTts: 'Sintesi vocale (TTS)',
+    phSpeak: 'Es. È suonato il campanello',
+    btnSpeak: 'Parla',
+    lblAlert: 'Messaggio Popup (Alert sullo schermo)',
+    phAlert: 'Testo avviso popup',
+    btnShow: 'Mostra',
+    btnClose: 'Chiudi',
+    lblToast: 'Notifica breve (Toast)',
+    phToast: 'Testo toast rapido',
+    btnSend: 'Invia',
+    lblLaunchApp: 'Avvia App esterna (nome pacchetto Android)',
+    btnLaunch: 'Avvia',
+    lblEvalJs: 'Esegui JavaScript nella plancia',
+    btnRunJs: 'Esegui JS',
+    secNotifTitle: 'Notifiche Pop-up a Schermo (Elettrodomestici & Eventi)',
+    activeCount: 'Attive',
+    btnClearAll: 'Chiudi tutte',
+    activeVisibleLbl: 'Pop-up attualmente visibili sul tablet',
+    sticky: 'Persistente',
+    lblQuickTest: 'Test rapido 1-click',
+    qWasher: '🧺 Lavatrice terminata',
+    qDishwasher: '🍽️ Lavastoviglie terminata',
+    qDryer: '👕 Asciugatrice pronta',
+    qDoorbell: '🔔 Campanello',
+    qAlarm: '🚨 Allarme / Acqua',
+    lblNtfTitle: 'Titolo',
+    phNtfTitle: 'Es. Lavatrice terminata',
+    lblNtfId: 'ID / Tag (opzionale)',
+    phNtfId: 'es. lavatrice',
+    lblNtfMsg: 'Messaggio',
+    phNtfMsg: 'Es. Il ciclo è completato!',
+    lblNtfIcon: 'Icona',
+    icWasher: '🧺 Lavatrice (washing_machine)',
+    icDishwasher: '🍽️ Lavastoviglie (dishwasher)',
+    icDryer: '👕 Asciugatrice (dryer)',
+    icOven: '♨️ Forno / Cucina (oven)',
+    icRobot: '🤖 Robot aspirapolvere (robot)',
+    icBell: '🔔 Campanello (bell)',
+    icDoor: '🚪 Porta / Finestra (door)',
+    icCamera: '📷 Telecamera (camera)',
+    icWater: '💧 Acqua / Perdita (water)',
+    icEnergy: '⚡ Energia (energy)',
+    icWeather: '🌧️ Meteo (weather)',
+    icPackage: '📦 Pacco / Consegna (package)',
+    icAlarm: '🚨 Allarme (alarm)',
+    icWarning: '⚠️ Avviso (warning)',
+    icSuccess: '✅ Completato (success)',
+    icInfo: 'ℹ️ Info (info)',
+    lblNtfStyle: 'Stile / Colore',
+    stSuccess: 'Verde (success)',
+    stInfo: 'Azzurro (info)',
+    stWarning: 'Ambra (warning)',
+    stAlert: 'Rosso (alert)',
+    stPurple: 'Viola (purple)',
+    lblNtfPos: 'Posizione',
+    posTop: 'Banner in alto (top)',
+    posCenter: 'Pop-up centrato (center)',
+    posBottom: 'Banner in basso (bottom)',
+    lblNtfDur: 'Durata sec (0 = fissa)',
+    lblNtfSound: 'Suono',
+    sndChime: 'Notifica (chime)',
+    sndAlert: 'Allarme (alert)',
+    sndNone: 'Silenzioso (none)',
+    lblNtfActLbl: 'Pulsante azione (opzionale, es. Apri Telecamera)',
+    phOptional: 'Lascia vuoto se non serve',
+    lblNtfActUrl: 'URL azione (opzionale)',
+    chkNtfWake: 'Sveglia schermo',
+    chkNtfSpeak: 'Leggi con TTS',
+    btnSendPopup: 'Invia Pop-up',
+    secSetTitle: 'Impostazioni & Additional Settings',
+    btnSaveAll: 'Salva tutto',
+    tabMqtt: 'MQTT & Home Assistant',
+    tabHttp: 'HTTP & MJPEG',
+    tabCamera: 'Fotocamera / Movimento / Volto / QR',
+    tabSensors: 'Sensori',
+    tabScreen: 'Schermo & Screensaver',
+    tabGeneral: 'Generale & Pulsante',
+    chkMqttEnabled: 'Abilita client MQTT',
+    chkMqttTls: 'Connessione TLS/SSL',
+    chkMqttDiscovery: 'Home Assistant Discovery',
+    chkMqttLegacy: 'Nomi entità legacy (pre-2023.08)',
+    lblMqttBroker: 'Broker MQTT (IP o hostname)',
+    lblPort: 'Porta',
+    lblMqttVersion: 'Versione MQTT',
+    lblMqttUser: 'Username MQTT',
+    lblMqttPass: 'Password MQTT',
+    phOptShort: 'Opzionale',
+    lblMqttDiscTopic: 'Discovery Topic Home Assistant',
+    lblHaName: 'Nome dispositivo Home Assistant',
+    chkHttpRest: 'REST API & Pannello Web attivi',
+    chkHttpMjpeg: 'Streaming fotocamera MJPEG',
+    lblHttpPort: 'Porta HTTP',
+    lblMjpegMax: 'Max stream MJPEG simultanei',
+    lblMjpegUrls: 'URL Stream MJPEG & Snapshot',
+    chkCamEnabled: 'Abilita Fotocamera',
+    chkCamQr: 'Lettore QR Code',
+    lblCamId: 'Fotocamera (ID)',
+    lblCamRotate: 'Rotazione immagine',
+    rot0: '0° (Normale)',
+    subMotion: 'Rilevamento Movimento',
+    chkMotionEnabled: 'Abilita Movimento',
+    chkMotionWake: 'Sveglia schermo su movimento',
+    chkMotionBright: 'Ripristina luminosità su movimento',
+    lblMotionReset: 'Reset stato movimento (secondi)',
+    lblMotionLeniency: 'Sensibilità / Leniency (1–100)',
+    lblMotionLuma: 'Luminosità minima (Min Luma)',
+    subFace: 'Rilevamento Volto',
+    chkFaceEnabled: 'Abilita Volto',
+    chkFaceWake: 'Sveglia schermo su volto',
+    chkFaceRot: 'Controlla rotazione volto',
+    lblFaceSize: 'Dimensione minima volto (%)',
+    chkSensorsEnabled: 'Abilita invio sensori via MQTT',
+    lblSensorFreq: 'Frequenza invio sensori (secondi)',
+    lblDetectedSensors: 'Sensori rilevati su questo dispositivo',
+    lblInactivity: 'Timeout inattività screensaver (secondi)',
+    lblDimVal: 'Riduzione luminosità screensaver (%)',
+    lblImgRot: 'Rotazione sfondo screensaver (minuti)',
+    lblWebSaverUrl: 'URL Screensaver Web (se attivo)',
+    chkClockSaver: 'Screensaver Orologio',
+    chkDimSaver: 'Screensaver Dim (abbassa luce)',
+    chkWallSaver: 'Screensaver Sfondo (Wallpaper)',
+    chkWebSaver: 'Screensaver Pagina Web',
+    chkUseBright: 'Controllo luminosità di sistema',
+    chkStartOnBoot: 'Avvia automaticamente al boot',
+    chkHwAccel: 'Accelerazione hardware WebView',
+    chkShowActivity: 'Mostra barra caricamento pagina',
+    chkRefresh: 'Pull-to-refresh abilitato',
+    chkRefreshDisc: 'Ricarica su riconnessione Wi-Fi',
+    chkIgnoreSsl: 'Ignora errori SSL',
+    chkRequirePin: 'Richiedi PIN per aprire Impostazioni',
+    chkBtnTransparent: 'Pulsante impostazioni trasparente',
+    chkBtnDisabled: 'Nascondi pulsante impostazioni',
+    lblBtnLoc: 'Posizione pulsante impostazioni',
+    locBR: 'In basso a destra',
+    locBL: 'In basso a sinistra',
+    locTR: 'In alto a destra',
+    locTL: 'In alto a sinistra',
+    lblPinCode: 'PIN Impostazioni (4 cifre)',
+    lblUserAgent: 'User Agent personalizzato (opzionale)',
+    phUserAgent: 'Lascia vuoto per default Android WebView',
+    secSysTitle: 'Sistema, Riavvio & Aggiornamento OTA (Device Owner)',
+    doActive: 'Device Owner: ATTIVO',
+    doAdminOnly: 'Device Admin (solo blocco)',
+    doInactive: 'Device Owner: NON ATTIVO',
+    btnRestartApp: '↻ Riavvia App WallPanel',
+    btnLockScreen: '🔒 Blocca / Spegni Schermo',
+    btnRebootTablet: '⏻ Riavvia Tablet (Device Owner)',
+    confirmRestartApp: "Riavviare l'app WallPanel?",
+    confirmReboot: 'Vuoi davvero RIAVVIARE completamente il tablet?',
+    subOta: 'Aggiornamento APK OTA (silenzioso se Device Owner è attivo)',
+    btnOtaUpload: '⬆ Carica e Installa APK',
+    uploading: 'Caricamento',
+    phOtaUrl: 'Oppure URL diretto a un file .apk (es. http://192.168.1.x:8000/WallPanel.apk)',
+    btnOtaUrl: 'Installa da URL',
+    sumDeviceOwner: 'Come attivare Device Owner (1 sola volta via cavo USB, senza root)',
+    descDeviceOwner: 'Su Android, rimuovi temporaneamente gli account utente (Google / produttore) prima di lanciare il comando (potrai riaggiungerli subito dopo), abilita Debug USB, poi esegui dal PC:',
+    sumApiRef: 'Riferimento rapido API REST & Home Assistant',
+    apiIntroHtml: (base) => `Tutte le chiamate REST sono disponibili su <code>${base}</code>. Con <strong>MQTT Discovery</strong> attivo, Home Assistant crea automaticamente entità native (<code>text</code>, <code>select</code> per le plance, <code>number</code>, <code>switch</code>, <code>button</code>, <code>sensor</code>, <code>binary_sensor</code>).`,
+    toastCmdOk: 'Comando eseguito',
+    toastCmdFail: 'Comando fallito',
+    toastConnErr: 'Errore di connessione al tablet',
+    toastUrlReq: 'Inserisci una URL valida',
+    toastTextReq: 'Inserisci un testo',
+    toastPresetsSaved: 'Plance salvate e sincronizzate',
+    toastPresetsErr: 'Errore salvataggio plance',
+    toastNetErr: 'Errore di rete',
+    toastPresetReq: 'Inserisci sia il nome sia la URL',
+    toastSettingsSaved: 'Impostazioni salvate e applicate',
+    toastSettingsErr: 'Errore salvataggio',
+    toastPortChanged: (p) => `Porta cambiata a ${p}, ricarica su :${p}`,
+    toastPopupSent: 'Pop-up inviato al tablet',
+    toastPopupErr: 'Errore invio pop-up',
+    toastPopupReq: 'Inserisci almeno titolo o messaggio',
+    toastNotifCleared: 'Notifiche chiuse',
+    toastOtaUrlReq: 'Inserisci un URL .apk valido',
+    toastOtaStarted: 'OTA avviato',
+    toastOtaErr: 'Errore OTA',
+    toastOtaUrlErr: 'Errore invio OTA URL',
+    toastOtaFileReq: 'Seleziona prima un file .apk',
+    toastOtaResp: 'Risposta ricevuta dal tablet',
+    toastOtaNetErr: "Errore di rete durante l'upload APK",
+    defaultNtfTitle: 'Lavatrice terminata',
+    defaultNtfId: 'lavatrice',
+    defaultNtfMsg: 'Il ciclo è completato. Ricordati di stendere i panni!',
+    quickPresets: {
+      washer: { id: 'lavatrice', title: 'Lavatrice terminata', message: 'Il ciclo di lavaggio è finito. Ricordati di stendere i panni!', icon: 'washing_machine', type: 'success', position: 'top', duration: 0, sound: 'chime', wake: true },
+      dishwasher: { id: 'lavastoviglie', title: 'Lavastoviglie terminata', message: 'Ciclo completato, le stoviglie sono pronte.', icon: 'dishwasher', type: 'info', position: 'top', duration: 0, sound: 'chime', wake: true },
+      dryer: { id: 'asciugatrice', title: 'Asciugatrice pronta', message: 'Bucato asciutto! Apri lo sportello per evitare pieghe.', icon: 'dryer', type: 'purple', position: 'top', duration: 0, sound: 'chime', wake: true },
+      doorbell: { id: 'campanello', title: 'Qualcuno ha suonato', message: 'Movimento o campanello rilevato all’ingresso.', icon: 'bell', type: 'warning', position: 'center', duration: 20, sound: 'chime', wake: true },
+      alarm: { id: 'allarme', title: 'Attenzione: Perdita acqua', message: 'Sensore allagamento attivato in lavanderia!', icon: 'water', type: 'alert', position: 'center', duration: 0, sound: 'alert', wake: true }
+    }
+  }
+};
+
+let currentLang = (() => {
+  try {
+    const saved = localStorage.getItem('wp_lang');
+    if (saved === 'en' || saved === 'it') return saved;
+  } catch (_) {}
+  return ((navigator.language || 'en').toLowerCase().startsWith('it')) ? 'it' : 'en';
+})();
+
 let currentState = {};
 let dashboards = [];
+let ntfEdited = false;
+
+function t(key) {
+  return (I18N[currentLang] && I18N[currentLang][key] !== undefined)
+    ? I18N[currentLang][key]
+    : (I18N.en[key] !== undefined ? I18N.en[key] : key);
+}
+
+function applyTranslations() {
+  document.documentElement.lang = currentLang;
+  document.title = t('pageTitle');
+  document.getElementById('btnLangEn').classList.toggle('active', currentLang === 'en');
+  document.getElementById('btnLangIt').classList.toggle('active', currentLang === 'it');
+
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    const key = el.getAttribute('data-i18n');
+    const val = t(key);
+    if (typeof val === 'string') el.textContent = val;
+  });
+  document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+    const key = el.getAttribute('data-i18n-placeholder');
+    const val = t(key);
+    if (typeof val === 'string') el.placeholder = val;
+  });
+
+  if (!ntfEdited) {
+    document.getElementById('ntfTitle').value = t('defaultNtfTitle');
+    document.getElementById('ntfId').value = t('defaultNtfId');
+    document.getElementById('ntfMessage').value = t('defaultNtfMsg');
+  }
+
+  updateApiDocs();
+  if (Object.keys(currentState).length > 0) {
+    renderState(currentState);
+  }
+}
+
+function setLang(lang) {
+  if (lang !== 'en' && lang !== 'it') return;
+  currentLang = lang;
+  try { localStorage.setItem('wp_lang', lang); } catch (_) {}
+  applyTranslations();
+}
+
+function switchSection(sectionId, btn) {
+  const target = document.getElementById(sectionId);
+  if (!target) return;
+  document.querySelectorAll('.section-pane').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  target.classList.add('active');
+  const activeBtn = btn || document.querySelector(`.nav-btn[data-section="${sectionId}"]`);
+  if (activeBtn) activeBtn.classList.add('active');
+  try { localStorage.setItem('wp_section', sectionId); } catch (_) {}
+  if (history.replaceState) history.replaceState(null, '', '#' + sectionId);
+  window.scrollTo({ top: 0, behavior: 'instant' });
+}
 
 function showToast(msg, isError) {
   const el = document.getElementById('toast');
@@ -971,13 +1655,13 @@ function renderState(s) {
   const dotScreen = document.getElementById('dotScreen');
   dotScreen.className = 'dot ' + (s.screenOn ? (s.screensaver ? 'warn' : 'ok') : 'danger');
   document.getElementById('lblScreen').textContent =
-    s.screenOn ? (s.screensaver ? 'Screensaver' : 'Schermo ON') : 'Schermo OFF';
+    s.screenOn ? (s.screensaver ? t('screensaver') : t('screenOn')) : t('screenOff');
 
   const dotBat = document.getElementById('dotBattery');
   const bat = typeof s.battery === 'number' && s.battery >= 0 ? s.battery : null;
   dotBat.className = 'dot ' + (bat === null ? '' : (bat > 25 ? 'ok' : 'danger'));
   document.getElementById('lblBattery').textContent =
-    bat === null ? 'Batteria: --' : `Batteria: ${bat}%${s.charging ? ' ⚡' : ''}`;
+    bat === null ? `${t('battery')}: --` : `${t('battery')}: ${bat}%${s.charging ? ' ⚡' : ''}`;
 
   const dotMqtt = document.getElementById('dotMqtt');
   dotMqtt.className = 'dot ' + (s.mqttConnected ? 'ok' : 'warn');
@@ -1027,7 +1711,7 @@ function renderState(s) {
   const lblDo = document.getElementById('lblDeviceOwner');
   if (dotDo && lblDo) {
     dotDo.className = 'dot ' + (s.deviceOwner ? 'ok' : 'warn');
-    lblDo.textContent = s.deviceOwner ? 'Device Owner: ATTIVO' : (s.deviceAdmin ? 'Device Admin (solo blocco)' : 'Device Owner: NON ATTIVO');
+    lblDo.textContent = s.deviceOwner ? t('doActive') : (s.deviceAdmin ? t('doAdminOnly') : t('doInactive'));
   }
   const lblOta = document.getElementById('lblOtaStatus');
   if (lblOta && typeof s.otaStatus === 'string') {
@@ -1042,18 +1726,27 @@ function renderState(s) {
   if (Array.isArray(s.notifications)) {
     renderActiveNotifications(s.notifications);
   } else if (typeof s.activeNotifications === 'number') {
-    document.getElementById('lblActiveNotif').textContent = 'Attive: ' + s.activeNotifications;
+    updateNotifCounters(s.activeNotifications);
+  }
+}
+
+function updateNotifCounters(count) {
+  document.getElementById('lblActiveNotif').textContent = `${t('activeCount')}: ${count}`;
+  const navCount = document.getElementById('navNotifCount');
+  if (navCount) {
+    navCount.textContent = count;
+    navCount.classList.toggle('visible', count > 0);
   }
 }
 
 function renderActiveNotifications(list) {
-  document.getElementById('lblActiveNotif').textContent = 'Attive: ' + list.length;
+  updateNotifCounters(list.length);
   const box = document.getElementById('activeNotifyList');
   if (!list.length) {
     box.innerHTML = '';
     return;
   }
-  box.innerHTML = '<label>Pop-up attualmente visibili sul tablet</label><div class="presets">' +
+  box.innerHTML = `<label>${escapeHtml(t('activeVisibleLbl'))}</label><div class="presets">` +
     list.map(n => `
       <div class="preset active">
         <div class="preset-head">
@@ -1061,7 +1754,7 @@ function renderActiveNotifications(list) {
           <button class="danger small" onclick="clearNotifyById('${escapeHtml(n.id)}')">&times;</button>
         </div>
         <div class="preset-url">${escapeHtml(n.message || '')}</div>
-        <div class="preset-url">ID: ${escapeHtml(n.id)} • ${escapeHtml(n.timestamp || '')}${n.duration === 0 ? ' • Persistente' : ' • ' + n.duration + 's'}</div>
+        <div class="preset-url">ID: ${escapeHtml(n.id)} • ${escapeHtml(n.timestamp || '')}${n.duration === 0 ? ' • ' + escapeHtml(t('sticky')) : ' • ' + n.duration + 's'}</div>
       </div>
     `).join('') + '</div>';
 }
@@ -1074,20 +1767,20 @@ async function sendNotifyPayload(payload) {
       body: JSON.stringify(payload)
     });
     const data = await res.json();
-    showToast(data.result ? 'Pop-up inviato al tablet' : 'Errore invio pop-up', !data.result);
+    showToast(data.result ? t('toastPopupSent') : t('toastPopupErr'), !data.result);
     setTimeout(loadState, 300);
   } catch (e) {
-    showToast('Errore di connessione', true);
+    showToast(t('toastConnErr'), true);
   }
 }
 
 function sendCustomNotify() {
   const title = document.getElementById('ntfTitle').value.trim();
   const message = document.getElementById('ntfMessage').value.trim();
-  if (!title && !message) return showToast('Inserisci almeno titolo o messaggio', true);
+  if (!title && !message) return showToast(t('toastPopupReq'), true);
   const payload = {
     id: document.getElementById('ntfId').value.trim(),
-    title: title || 'Notifica',
+    title: title || 'Notification',
     message,
     icon: document.getElementById('ntfIcon').value,
     type: document.getElementById('ntfType').value,
@@ -1103,34 +1796,8 @@ function sendCustomNotify() {
 }
 
 function quickNotify(kind) {
-  const presets = {
-    lavatrice: {
-      id: 'lavatrice', title: 'Lavatrice terminata',
-      message: 'Il ciclo di lavaggio è finito. Ricordati di stendere i panni!',
-      icon: 'washing_machine', type: 'success', position: 'top', duration: 0, sound: 'chime', wake: true
-    },
-    lavastoviglie: {
-      id: 'lavastoviglie', title: 'Lavastoviglie terminata',
-      message: 'Ciclo completato, le stoviglie sono pronte.',
-      icon: 'dishwasher', type: 'info', position: 'top', duration: 0, sound: 'chime', wake: true
-    },
-    asciugatrice: {
-      id: 'asciugatrice', title: 'Asciugatrice pronta',
-      message: 'Bucato asciutto! Apri lo sportello per evitare pieghe.',
-      icon: 'dryer', type: 'purple', position: 'top', duration: 0, sound: 'chime', wake: true
-    },
-    campanello: {
-      id: 'campanello', title: 'Qualcuno ha suonato',
-      message: 'Movimento o campanello rilevato all’ingresso.',
-      icon: 'bell', type: 'warning', position: 'center', duration: 20, sound: 'chime', wake: true
-    },
-    allarme: {
-      id: 'allarme', title: 'Attenzione: Perdita acqua',
-      message: 'Sensore allagamento attivato in lavanderia!',
-      icon: 'water', type: 'alert', position: 'center', duration: 0, sound: 'alert', wake: true
-    }
-  };
-  if (presets[kind]) sendNotifyPayload(presets[kind]);
+  const presets = t('quickPresets');
+  if (presets && presets[kind]) sendNotifyPayload(presets[kind]);
 }
 
 async function clearNotifyById(id) {
@@ -1148,7 +1815,7 @@ async function clearAllNotify() {
     headers: { 'Content-Type': 'application/json' },
     body: '{}'
   });
-  showToast('Notifiche chiuse');
+  showToast(t('toastNotifCleared'));
   setTimeout(loadState, 250);
 }
 
@@ -1157,16 +1824,16 @@ async function systemAction(endpoint, confirmMsg) {
   try {
     const res = await fetch(endpoint, { method: 'POST' });
     const data = await res.json();
-    showToast(data.message || (data.result ? 'Comando eseguito' : 'Operazione non riuscita'), !data.result);
+    showToast(data.message || (data.result ? t('toastCmdOk') : t('toastCmdFail')), !data.result);
     setTimeout(loadState, 600);
   } catch (e) {
-    showToast('Errore di connessione al tablet', true);
+    showToast(t('toastConnErr'), true);
   }
 }
 
 async function installOtaUrl() {
   const url = document.getElementById('otaUrlInput').value.trim();
-  if (!url) return showToast('Inserisci un URL .apk valido', true);
+  if (!url) return showToast(t('toastOtaUrlReq'), true);
   try {
     const res = await fetch('/api/ota/url', {
       method: 'POST',
@@ -1174,21 +1841,21 @@ async function installOtaUrl() {
       body: JSON.stringify({ url })
     });
     const data = await res.json();
-    showToast(data.message || (data.result ? 'OTA avviato' : 'Errore OTA'), !data.result);
+    showToast(data.message || (data.result ? t('toastOtaStarted') : t('toastOtaErr')), !data.result);
     setTimeout(loadState, 500);
   } catch (e) {
-    showToast('Errore invio OTA URL', true);
+    showToast(t('toastOtaUrlErr'), true);
   }
 }
 
 function uploadOtaApk() {
   const input = document.getElementById('otaFileInput');
   const file = input.files && input.files[0];
-  if (!file) return showToast('Seleziona prima un file .apk', true);
+  if (!file) return showToast(t('toastOtaFileReq'), true);
   const btn = document.getElementById('btnOtaUpload');
   const lblOta = document.getElementById('lblOtaStatus');
   btn.disabled = true;
-  btn.textContent = 'Caricamento 0%...';
+  btn.textContent = `${t('uploading')} 0%...`;
 
   const xhr = new XMLHttpRequest();
   xhr.open('POST', '/api/ota/upload', true);
@@ -1196,25 +1863,25 @@ function uploadOtaApk() {
   xhr.upload.onprogress = (ev) => {
     if (ev.lengthComputable) {
       const pct = Math.round((ev.loaded / ev.total) * 100);
-      btn.textContent = `Caricamento ${pct}%...`;
+      btn.textContent = `${t('uploading')} ${pct}%...`;
       if (lblOta) lblOta.textContent = `OTA: upload ${pct}%`;
     }
   };
   xhr.onload = () => {
     btn.disabled = false;
-    btn.textContent = '⬆ Carica e Installa APK';
+    btn.textContent = t('btnOtaUpload');
     try {
       const data = JSON.parse(xhr.responseText);
-      showToast(data.message || (data.result ? 'OTA avviato' : 'Errore OTA'), !data.result);
+      showToast(data.message || (data.result ? t('toastOtaStarted') : t('toastOtaErr')), !data.result);
     } catch (_) {
-      showToast('Risposta ricevuta dal tablet');
+      showToast(t('toastOtaResp'));
     }
     setTimeout(loadState, 1500);
   };
   xhr.onerror = () => {
     btn.disabled = false;
-    btn.textContent = '⬆ Carica e Installa APK';
-    showToast('Errore di rete durante l\'upload APK', true);
+    btn.textContent = t('btnOtaUpload');
+    showToast(t('toastOtaNetErr'), true);
   };
   xhr.send(file);
 }
@@ -1233,11 +1900,11 @@ function renderPresets() {
   let html = `
     <div class="preset ${activeUrl === homeUrl.toLowerCase() ? 'active' : ''}">
       <div class="preset-head">
-        <span class="preset-name">&#8962; Home (Avvio)</span>
+        <span class="preset-name">${escapeHtml(t('homePresetTitle'))}</span>
       </div>
-      <div class="preset-url" title="${escapeHtml(homeUrl)}">${escapeHtml(homeUrl || 'Non configurata')}</div>
+      <div class="preset-url" title="${escapeHtml(homeUrl)}">${escapeHtml(homeUrl || t('notConfigured'))}</div>
       <div class="row">
-        <button class="primary small" onclick="sendCmd({relaunch:true})">Apri Home</button>
+        <button class="primary small" onclick="sendCmd({relaunch:true})">${escapeHtml(t('btnOpenHome'))}</button>
       </div>
     </div>
   `;
@@ -1248,12 +1915,12 @@ function renderPresets() {
       <div class="preset ${isActive ? 'active' : ''}">
         <div class="preset-head">
           <span class="preset-name" title="${escapeHtml(d.name)}">${escapeHtml(d.name)}</span>
-          <button class="danger small" title="Rimuovi" onclick="deletePreset(${idx})">&times;</button>
+          <button class="danger small" title="${escapeHtml(t('btnRemove'))}" onclick="deletePreset(${idx})">&times;</button>
         </div>
         <div class="preset-url" title="${escapeHtml(d.url)}">${escapeHtml(d.url)}</div>
         <div class="row">
-          <button class="primary small" onclick="openPreset(${idx})">Apri</button>
-          <button class="small" onclick="setPresetAsHome(${idx})">Imposta Home</button>
+          <button class="primary small" onclick="openPreset(${idx})">${escapeHtml(t('btnOpen'))}</button>
+          <button class="small" onclick="setPresetAsHome(${idx})">${escapeHtml(t('btnMakeHome'))}</button>
         </div>
       </div>
     `;
@@ -1274,9 +1941,9 @@ async function sendCmd(payload) {
       data.state.dashboards = dashboards;
       renderState(data.state);
     }
-    showToast(data.result ? 'Comando eseguito' : 'Comando fallito', !data.result);
+    showToast(data.result ? t('toastCmdOk') : t('toastCmdFail'), !data.result);
   } catch (e) {
-    showToast('Errore di connessione al tablet', true);
+    showToast(t('toastConnErr'), true);
   }
 }
 
@@ -1287,13 +1954,13 @@ function toggleState(key) {
 
 function openUrlNow() {
   const url = document.getElementById('inputUrl').value.trim();
-  if (!url) return showToast('Inserisci una URL valida', true);
+  if (!url) return showToast(t('toastUrlReq'), true);
   sendCmd({ url });
 }
 
 function setHomeUrl() {
   const url = document.getElementById('inputUrl').value.trim();
-  if (!url) return showToast('Inserisci una URL valida', true);
+  if (!url) return showToast(t('toastUrlReq'), true);
   sendCmd({ launchUrl: url });
 }
 
@@ -1326,19 +1993,19 @@ async function persistPresets(nextList) {
     if (data.result) {
       dashboards = data.dashboards || [];
       renderPresets();
-      showToast('Plance salvate e sincronizzate');
+      showToast(t('toastPresetsSaved'));
     } else {
-      showToast('Errore salvataggio plance', true);
+      showToast(t('toastPresetsErr'), true);
     }
   } catch (e) {
-    showToast('Errore di rete', true);
+    showToast(t('toastNetErr'), true);
   }
 }
 
 function addPreset() {
   const name = document.getElementById('newPresetName').value.trim();
   const url = document.getElementById('newPresetUrl').value.trim();
-  if (!name || !url) return showToast('Inserisci sia il nome sia la URL', true);
+  if (!name || !url) return showToast(t('toastPresetReq'), true);
   const next = [...dashboards.filter(d => d.name.toLowerCase() !== name.toLowerCase()), { name, url }];
   document.getElementById('newPresetName').value = '';
   document.getElementById('newPresetUrl').value = '';
@@ -1352,7 +2019,7 @@ function deletePreset(idx) {
 
 function sendTextCmd(key, inputId) {
   const val = document.getElementById(inputId).value.trim();
-  if (!val) return showToast('Inserisci un testo', true);
+  if (!val) return showToast(t('toastTextReq'), true);
   sendCmd({ [key]: val });
 }
 
@@ -1362,7 +2029,7 @@ async function loadState() {
     const data = await res.json();
     renderState(data);
   } catch (e) {
-    document.getElementById('deviceSubtitle').textContent = 'Tablet non raggiungibile';
+    document.getElementById('deviceSubtitle').textContent = t('unreachable');
   }
 }
 
@@ -1434,7 +2101,7 @@ async function loadSettings() {
     // Sensors
     document.getElementById('chkSensorsEnabled').checked = !!st.sensorsEnabled;
     document.getElementById('setSensorFreq').value = st.mqttSensorFrequency ?? 60;
-    const chips = ['<span class="badge">Batteria (%)</span>'];
+    const chips = [`<span class="badge">${escapeHtml(t('battery'))} (%)</span>`];
     if (Array.isArray(st.availableSensors)) {
       st.availableSensors.forEach(s => {
         chips.push(`<span class="badge">${escapeHtml(s.name || s.type)}${s.unit ? ' (' + escapeHtml(s.unit) + ')' : ''}</span>`);
@@ -1473,7 +2140,6 @@ async function saveSettings() {
   const sec = Math.max(5, parseInt(document.getElementById('setInactivitySec').value, 10) || 60);
   const newPort = parseInt(document.getElementById('setHttpPort').value, 10) || 2971;
   const payload = {
-    // MQTT
     mqttEnabled: document.getElementById('chkMqttEnabled').checked,
     mqttTlsEnabled: document.getElementById('chkMqttTls').checked,
     mqttDiscovery: document.getElementById('chkMqttDiscovery').checked,
@@ -1488,13 +2154,11 @@ async function saveSettings() {
     mqttDiscoveryTopic: document.getElementById('setMqttDiscoveryTopic').value.trim(),
     mqttDiscoveryDeviceName: document.getElementById('setHaName').value.trim(),
 
-    // HTTP & MJPEG
     httpPort: newPort,
     httpRestEnabled: document.getElementById('chkHttpRest').checked,
     httpMJPEGEnabled: document.getElementById('chkHttpMjpeg').checked,
     httpMJPEGMaxStreams: parseInt(document.getElementById('setHttpMjpegMax').value, 10) || 1,
 
-    // Camera / Motion / Face / QR
     cameraEnabled: document.getElementById('chkCamEnabled').checked,
     cameraId: parseInt(document.getElementById('setCamId').value, 10) || 0,
     cameraFPS: parseFloat(document.getElementById('setCamFps').value) || 15,
@@ -1511,11 +2175,9 @@ async function saveSettings() {
     cameraFaceSize: parseInt(document.getElementById('setFaceSize').value, 10) || 0,
     cameraQRCodeEnabled: document.getElementById('chkCamQr').checked,
 
-    // Sensors
     sensorsEnabled: document.getElementById('chkSensorsEnabled').checked,
     mqttSensorFrequency: parseInt(document.getElementById('setSensorFreq').value, 10) || 60,
 
-    // Screen & Screensaver
     inactivityTime: sec * 1000,
     screenSaverDimValue: Math.max(0, Math.min(99, parseInt(document.getElementById('setDimValue').value, 10) || 0)),
     imageRotation: Math.max(1, parseInt(document.getElementById('setImgRotation').value, 10) || 15),
@@ -1526,7 +2188,6 @@ async function saveSettings() {
     webScreenSaver: document.getElementById('chkWebSaver').checked,
     useScreenBrightness: document.getElementById('chkUseBright').checked,
 
-    // General & Settings Button
     startOnBoot: document.getElementById('chkStartOnBoot').checked,
     hardwareAccelerated: document.getElementById('chkHwAccel').checked,
     appShowActivity: document.getElementById('chkShowActivity').checked,
@@ -1551,71 +2212,95 @@ async function saveSettings() {
       data.state.dashboards = dashboards;
       renderState(data.state);
     }
-    showToast(data.result ? 'Impostazioni salvate e applicate' : 'Errore salvataggio', !data.result);
+    showToast(data.result ? t('toastSettingsSaved') : t('toastSettingsErr'), !data.result);
     if (data.result && String(newPort) !== String(location.port || 2971)) {
-      showToast(`Porta cambiata a ${newPort}, ricarica su :${newPort}`);
+      showToast(t('toastPortChanged')(newPort));
     }
   } catch (e) {
-    showToast('Errore di rete', true);
+    showToast(t('toastNetErr'), true);
   }
 }
 
 function updateApiDocs() {
   const base = location.origin;
-  document.getElementById('apiBaseUrl').textContent = base;
-  document.getElementById('apiExamples').textContent =
+  const introEl = document.getElementById('apiIntroText');
+  if (introEl) introEl.innerHTML = t('apiIntroHtml')(escapeHtml(base));
+
+  if (currentLang === 'it') {
+    document.getElementById('apiExamples').textContent =
 `# Leggi stato completo del tablet
 curl ${base}/api/state
 
-# Cambia URL temporaneamente (per provare un'altra plancia)
+# Cambia URL temporaneamente
 curl -X POST ${base}/api/command -H "Content-Type: application/json" \\
   -d '{"url": "http://homeassistant.local:8123/lovelace/camera"}'
-
-# Cambia e salva la Home URL di avvio
-curl -X POST ${base}/api/command -H "Content-Type: application/json" \\
-  -d '{"launchUrl": "http://homeassistant.local:8123/lovelace/principale"}'
 
 # Passa a una plancia salvata nei preset (per nome o indice)
 curl -X POST ${base}/api/command -H "Content-Type: application/json" \\
   -d '{"dashboard": "Telecamere"}'
 
-# Controllo multiplo (luminosità, volume, screensaver, TTS, alert)
+# Controllo multiplo (luminosità, volume, screensaver, TTS)
 curl -X POST ${base}/api/command -H "Content-Type: application/json" \\
   -d '{"brightness": 180, "volume": 60, "screensaver": false, "speak": "Benvenuto a casa"}'
 
-# Invia pop-up notifica persistente (es. fine lavatrice) via REST
+# Invia pop-up notifica persistente via REST
 curl -X POST ${base}/api/notify -H "Content-Type: application/json" \\
-  -d '{"id":"lavatrice","title":"Lavatrice terminata","message":"Ciclo finito!","icon":"washing_machine","type":"success","position":"top","duration":0,"sound":"chime","wake":true,"speak":false}'
+  -d '{"id":"washer","title":"Lavatrice terminata","message":"Ciclo finito!","icon":"washing_machine","type":"success","position":"top","duration":0,"sound":"chime","wake":true}'
 
-# Chiudi solo la notifica "lavatrice" (es. quando apri lo sportello)
+# Chiudi una notifica per ID
 curl -X POST ${base}/api/notify/clear -H "Content-Type: application/json" \\
-  -d '{"id":"lavatrice"}'
+  -d '{"id":"washer"}'
 
-# Esempio automazione Home Assistant via MQTT (topic: wallpanel/mywallpanel/command):
-# action: mqtt.publish
-# data:
-#   topic: wallpanel/mywallpanel/command
-#   payload: >-
-#     {"notify": {"id": "lavatrice", "title": "Lavatrice terminata",
-#     "message": "Ricordati di stendere i panni!", "icon": "washing_machine",
-#     "type": "success", "duration": 0, "sound": "chime", "wake": true}}
-#
-# Quando premi "Fatto" sul tablet, WallPanel pubblica su wallpanel/mywallpanel/event/notify:
-#   {"id":"lavatrice","title":"Lavatrice terminata","action":"dismissed","timestamp":"11:45"}
+# Camera MJPEG stream & snapshot JPEG
+# ${base}/camera/stream
+# ${base}/camera/snapshot
 
-# Riavvia tablet (Device Owner) o blocca schermo / riavvia app
+# Riavvia tablet (Device Owner) / blocca schermo / riavvia app
 curl -X POST ${base}/api/system/reboot
 curl -X POST ${base}/api/system/lock
 curl -X POST ${base}/api/system/restart-app
 
-# Aggiornamento APK OTA silenzioso via upload binario diretto dal PC
+# Aggiornamento APK OTA silenzioso via upload binario
 curl -X POST ${base}/api/ota/upload -H "Content-Type: application/octet-stream" \\
-  --data-binary @WallPanel-v0.17.0-mipad5-17001.apk
+  --data-binary @WallPanel.apk`;
+  } else {
+    document.getElementById('apiExamples').textContent =
+`# Read full tablet state
+curl ${base}/api/state
 
-# Leggi / modifica impostazioni remote
-curl ${base}/api/settings
-curl -X POST ${base}/api/settings -H "Content-Type: application/json" \\
-  -d '{"fullScreen": true, "useDarkTheme": true, "appPreventSleep": true}'`;
+# Temporarily switch dashboard URL
+curl -X POST ${base}/api/command -H "Content-Type: application/json" \\
+  -d '{"url": "http://homeassistant.local:8123/lovelace/camera"}'
+
+# Switch to a saved dashboard preset (by name or index)
+curl -X POST ${base}/api/command -H "Content-Type: application/json" \\
+  -d '{"dashboard": "Cameras"}'
+
+# Multi-command (brightness, volume, screensaver, TTS)
+curl -X POST ${base}/api/command -H "Content-Type: application/json" \\
+  -d '{"brightness": 180, "volume": 60, "screensaver": false, "speak": "Welcome home"}'
+
+# Send sticky pop-up notification via REST
+curl -X POST ${base}/api/notify -H "Content-Type: application/json" \\
+  -d '{"id":"washer","title":"Washing Machine Done","message":"Cycle finished!","icon":"washing_machine","type":"success","position":"top","duration":0,"sound":"chime","wake":true}'
+
+# Dismiss a notification by ID
+curl -X POST ${base}/api/notify/clear -H "Content-Type: application/json" \\
+  -d '{"id":"washer"}'
+
+# Camera MJPEG stream & JPEG snapshot
+# ${base}/camera/stream
+# ${base}/camera/snapshot
+
+# Reboot tablet (Device Owner) / lock screen / restart app
+curl -X POST ${base}/api/system/reboot
+curl -X POST ${base}/api/system/lock
+curl -X POST ${base}/api/system/restart-app
+
+# Silent OTA APK upload from computer
+curl -X POST ${base}/api/ota/upload -H "Content-Type: application/octet-stream" \\
+  --data-binary @WallPanel.apk`;
+  }
 }
 
 function refreshAll() {
@@ -1623,7 +2308,23 @@ function refreshAll() {
   loadSettings();
 }
 
-updateApiDocs();
+['ntfTitle', 'ntfId', 'ntfMessage'].forEach(id => {
+  const el = document.getElementById(id);
+  if (el) el.addEventListener('input', () => { ntfEdited = true; });
+});
+
+applyTranslations();
+(() => {
+  const hash = (location.hash || '').replace('#', '');
+  let initial = hash && document.getElementById(hash) ? hash : null;
+  if (!initial) {
+    try {
+      const saved = localStorage.getItem('wp_section');
+      if (saved && document.getElementById(saved)) initial = saved;
+    } catch (_) {}
+  }
+  if (initial) switchSection(initial);
+})();
 refreshAll();
 setInterval(loadState, 5000);
 </script>

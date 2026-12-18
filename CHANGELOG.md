@@ -1,6 +1,19 @@
-# Changelog — WallPanel (Mi Pad 5 / HyperOS Personal Edition)
+# Changelog — WallPanel Android (Modernized Fork)
 
-Ogni build viene archiviata in `releases/` con nome `WallPanel-v<versionName>-<versionCode>.apk` e taggata in git su branch `mipad5`.
+Every release APK is archived in `releases/` as `WallPanel-v<versionName>-<versionCode>.apk` and tagged in git.
+
+---
+
+## v0.18.0 (`versionCode: 18001`) — 2026-12-18
+**APK:** `releases/WallPanel-v0.18.0-18001.apk`
+
+### Highlights
+- **Redesigned Web Remote Control Panel (`remote_panel.html`)**:
+  - Replaced the long vertical scroll layout with a **sticky header and top navigation bar** switching between 5 clean sections: **Dashboards**, **Controls & Audio**, **Notifications** (with live active notification badge), **Settings**, and **System & OTA**.
+  - Added full **English / Italian (EN / IT)** localization with automatic browser-language detection and a top-bar language switch persisted in `localStorage`.
+- **Generalist Public Distribution**:
+  - Removed device-specific version suffixes (`v0.18.0` instead of `-mipad5`) and placeholder defaults (`wallpanel/mywallpanel/`, `WallPanel Tablet`).
+  - Added optional environment-variable release signing in `WallPanelApp/build.gradle` and GitHub Actions CI/CD workflow (`.github/workflows/build-release.yml`).
 
 ---
 
