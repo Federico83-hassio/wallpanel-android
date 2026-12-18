@@ -4,6 +4,14 @@ Every release APK is archived in `releases/` as `WallPanel-v<versionName>-<versi
 
 ---
 
+## v0.18.1 (`versionCode: 18101`) — 2026-12-18
+**APK:** `releases/WallPanel-v0.18.1-18101.apk`
+
+### Fix
+- **SSL Error Crash (`InternalWebClient.kt`)**: Fixed an upstream `UninitializedPropertyAccessException: lateinit property dialogUtils has not been initialized` crash when loading HTTPS dashboards with self-signed/untrusted certificates. When `ignoreSSLErrors` is enabled, `handler.proceed()` is now called directly; when disabled, a native `AlertDialog.Builder` prompt is shown safely.
+
+---
+
 ## v0.18.0 (`versionCode: 18001`) — 2026-12-18
 **APK:** `releases/WallPanel-v0.18.0-18001.apk`
 
