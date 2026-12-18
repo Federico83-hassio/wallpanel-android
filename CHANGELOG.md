@@ -4,6 +4,14 @@ Ogni build viene archiviata in `releases/` con nome `WallPanel-v<versionName>-<v
 
 ---
 
+## v0.16.2-mipad5 (`versionCode: 16201`) — 2026-12-18
+**APK:** `releases/WallPanel-v0.16.2-mipad5-16201.apk`
+
+### Fix
+- **Home Assistant `select.dashboard_preset` (`Invalid option: 'Custom'`)**: inclusa `"Custom"` tra le opzioni valide del discovery MQTT (evitando errori nei log di HA quando la dashboard fa redirect o si visita un URL temporaneo non salvato nei preset).
+
+---
+
 ## v0.16.1-mipad5 (`versionCode: 16101`) — 2026-12-18
 **APK:** `releases/WallPanel-v0.16.1-mipad5-16101.apk`
 

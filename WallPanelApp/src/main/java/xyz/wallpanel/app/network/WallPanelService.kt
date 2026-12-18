@@ -2043,11 +2043,14 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
         publishMessage("$discPrefix/text/$clientId/alert_popup/config", alertText.toString(), true)
 
         // Select entity for saved Dashboard Presets
+        val optionSet = LinkedHashSet<String>()
+        optionSet.add("Home")
+        for ((name, _) in configuration.getDashboardPresets()) {
+            optionSet.add(name)
+        }
+        optionSet.add("Custom")
         val options = JSONArray().apply {
-            put("Home")
-            for ((name, _) in configuration.getDashboardPresets()) {
-                put(name)
-            }
+            for (opt in optionSet) put(opt)
         }
         val dashboardSelect = buildBaseDiscoveryDef("Dashboard Preset", "dashboard_preset").apply {
             put("state_topic", stateTopic)
