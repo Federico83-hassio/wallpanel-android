@@ -38,6 +38,8 @@ import androidx.lifecycle.Observer
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import com.koushikdutta.async.AsyncServer
 import com.koushikdutta.async.ByteBufferList
+import com.koushikdutta.async.http.Headers
+import com.koushikdutta.async.http.body.AsyncHttpRequestBody
 import com.koushikdutta.async.http.body.JSONObjectBody
 import com.koushikdutta.async.http.body.StringBody
 import com.koushikdutta.async.http.server.AsyncHttpServer
@@ -50,6 +52,7 @@ import org.json.JSONException
 import org.json.JSONObject
 import timber.log.Timber
 import xyz.wallpanel.app.R
+import xyz.wallpanel.app.admin.DeviceOwnerManager
 import xyz.wallpanel.app.modules.*
 import xyz.wallpanel.app.persistence.Configuration
 import xyz.wallpanel.app.ui.activities.BaseBrowserActivity.Companion.BROADCAST_ACTION_BRIGHTNESS_WINDOW
@@ -87,10 +90,14 @@ import xyz.wallpanel.app.utils.MqttUtils.Companion.COMMAND_GO_BACK
 import xyz.wallpanel.app.utils.MqttUtils.Companion.COMMAND_GO_FORWARD
 import xyz.wallpanel.app.utils.MqttUtils.Companion.COMMAND_LAUNCH_APP
 import xyz.wallpanel.app.utils.MqttUtils.Companion.COMMAND_LAUNCH_URL
+import xyz.wallpanel.app.utils.MqttUtils.Companion.COMMAND_LOCK_SCREEN
 import xyz.wallpanel.app.utils.MqttUtils.Companion.COMMAND_NOTIFY
+import xyz.wallpanel.app.utils.MqttUtils.Companion.COMMAND_OTA_URL
 import xyz.wallpanel.app.utils.MqttUtils.Companion.COMMAND_PREVENT_SLEEP
+import xyz.wallpanel.app.utils.MqttUtils.Companion.COMMAND_REBOOT
 import xyz.wallpanel.app.utils.MqttUtils.Companion.COMMAND_RELAUNCH
 import xyz.wallpanel.app.utils.MqttUtils.Companion.COMMAND_RELOAD
+import xyz.wallpanel.app.utils.MqttUtils.Companion.COMMAND_RESTART_APP
 import xyz.wallpanel.app.utils.MqttUtils.Companion.COMMAND_SCREENSAVER
 import xyz.wallpanel.app.utils.MqttUtils.Companion.COMMAND_SENSOR
 import xyz.wallpanel.app.utils.MqttUtils.Companion.COMMAND_SENSOR_FACE
@@ -108,6 +115,7 @@ import xyz.wallpanel.app.utils.MqttUtils.Companion.COMMAND_ZOOM
 import xyz.wallpanel.app.utils.MqttUtils.Companion.VALUE
 import xyz.wallpanel.app.utils.NotificationUtils
 import xyz.wallpanel.app.utils.ScreenUtils
+import java.io.File
 import java.io.IOException
 import java.net.Inet4Address
 import java.net.NetworkInterface
@@ -166,6 +174,7 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
     private var wakeActive = false
     private var systemScreenReceiverRegistered = false
     private var activeNotificationsJson: JSONArray = JSONArray()
+    private lateinit var deviceOwnerManager: DeviceOwnerManager
 
     private val restartMqttRunnable = Runnable {
         clearAlertMessage() // clear any dialogs
@@ -186,6 +195,8 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
         Timber.d("onCreate")
 
         AndroidInjection.inject(this)
+
+        deviceOwnerManager = DeviceOwnerManager(applicationContext)
 
         startForeground()
 
@@ -411,6 +422,9 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
                 state.put(MqttUtils.STATE_ACTIVE_NOTIFICATIONS, activeNotificationsJson.length())
                 state.put("ttsReady", textToSpeechModule?.isInitialized == true)
                 state.put("ttsStatus", textToSpeechModule?.statusMessage ?: "not_started")
+                state.put("deviceOwner", if (::deviceOwnerManager.isInitialized) deviceOwnerManager.isDeviceOwner() else false)
+                state.put("deviceAdmin", if (::deviceOwnerManager.isInitialized) deviceOwnerManager.isDeviceAdmin() else false)
+                state.put("otaStatus", DeviceOwnerManager.lastOtaStatus)
             } catch (e: JSONException) {
                 e.printStackTrace()
             }
@@ -1099,7 +1113,15 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
                     Timber.w(e, "Could not override AndroidAsync US_ASCII charset")
                 }
 
-                val server = AsyncHttpServer()
+                val server = object : AsyncHttpServer() {
+                    override fun onUnknownBody(headers: Headers): AsyncHttpRequestBody<*> {
+                        val ct = headers.get("Content-Type").orEmpty().lowercase()
+                        if (ct.contains("octet-stream") || ct.contains("vnd.android.package-archive")) {
+                            return RawFileRequestBody(File(applicationContext.cacheDir, "wallpanel_ota_upload.apk"))
+                        }
+                        return super.onUnknownBody(headers)
+                    }
+                }
                 server.setErrorCallback { ex ->
                     Timber.e(ex, "AsyncHttpServer error on port ${configuration.httpPort}")
                 }
@@ -1260,6 +1282,48 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
                 put("state", state)
             }
             sendJson(response, res, if (ok) 200 else 400)
+        }
+
+        server.addAction("POST", "/api/system/reboot") { _, response ->
+            Timber.i("POST Arrived (/api/system/reboot)")
+            val (ok, msg) = deviceOwnerManager.rebootDevice()
+            sendJson(response, JSONObject().put("result", ok).put("message", msg), if (ok) 200 else 403)
+        }
+
+        server.addAction("POST", "/api/system/lock") { _, response ->
+            Timber.i("POST Arrived (/api/system/lock)")
+            val (ok, msg) = deviceOwnerManager.lockScreen()
+            sendJson(response, JSONObject().put("result", ok).put("message", msg), if (ok) 200 else 403)
+        }
+
+        server.addAction("POST", "/api/system/restart-app") { _, response ->
+            Timber.i("POST Arrived (/api/system/restart-app)")
+            val (ok, msg) = deviceOwnerManager.restartApp()
+            sendJson(response, JSONObject().put("result", ok).put("message", msg), if (ok) 200 else 500)
+        }
+
+        server.addAction("POST", "/api/ota/url") { request, response ->
+            Timber.i("POST Arrived (/api/ota/url)")
+            val body = parseRequestJson(request)
+            val url = body?.optString("url", "")?.trim().orEmpty()
+            val (ok, msg) = if (url.isNotEmpty()) {
+                deviceOwnerManager.installApkFromUrl(url)
+            } else {
+                false to "Parametro 'url' mancante"
+            }
+            sendJson(response, JSONObject().put("result", ok).put("message", msg).put("otaStatus", DeviceOwnerManager.lastOtaStatus), if (ok) 200 else 400)
+        }
+
+        server.addAction("POST", "/api/ota/upload") { request, response ->
+            Timber.i("POST Arrived (/api/ota/upload)")
+            val rawBody = request.body
+            val uploadedFile = if (rawBody is RawFileRequestBody) rawBody.get() else null
+            val (ok, msg) = if (uploadedFile != null && uploadedFile.exists()) {
+                deviceOwnerManager.installApkFromFile(uploadedFile)
+            } else {
+                false to "Caricamento fallito: invia il file .apk con Content-Type: application/octet-stream"
+            }
+            sendJson(response, JSONObject().put("result", ok).put("message", msg).put("otaStatus", DeviceOwnerManager.lastOtaStatus), if (ok) 200 else 400)
         }
 
         Timber.i("Enabled REST Endpoints and Remote Web UI on port ${configuration.httpPort}")
@@ -1525,6 +1589,27 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
                 val pkg = commandJson.getString(COMMAND_LAUNCH_APP).trim()
                 if (pkg.isNotEmpty()) {
                     launchExternalApp(pkg)
+                }
+            }
+            if (commandJson.has(COMMAND_REBOOT)) {
+                if (commandJson.optBoolean(COMMAND_REBOOT, false)) {
+                    deviceOwnerManager.rebootDevice()
+                }
+            }
+            if (commandJson.has(COMMAND_LOCK_SCREEN)) {
+                if (commandJson.optBoolean(COMMAND_LOCK_SCREEN, false)) {
+                    deviceOwnerManager.lockScreen()
+                }
+            }
+            if (commandJson.has(COMMAND_RESTART_APP)) {
+                if (commandJson.optBoolean(COMMAND_RESTART_APP, false)) {
+                    deviceOwnerManager.restartApp()
+                }
+            }
+            if (commandJson.has(COMMAND_OTA_URL)) {
+                val otaUrl = commandJson.getString(COMMAND_OTA_URL).trim()
+                if (otaUrl.isNotEmpty()) {
+                    deviceOwnerManager.installApkFromUrl(otaUrl)
                 }
             }
             publishApplicationState(force = true)
@@ -2008,6 +2093,16 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
         }
         publishMessage("$discPrefix/sensor/$clientId/active_notifications/config", activeNotifySensor.toString(), true)
 
+        val deviceOwnerSensor = buildBaseDiscoveryDef("Device Owner", "device_owner").apply {
+            put("state_topic", stateTopic)
+            put("value_template", "{{ value_json.deviceOwner | default(false) }}")
+            put("payload_on", true)
+            put("payload_off", false)
+            put("entity_category", "diagnostic")
+            put("icon", "mdi:shield-lock")
+        }
+        publishMessage("$discPrefix/binary_sensor/$clientId/device_owner/config", deviceOwnerSensor.toString(), true)
+
         // Text entities (URL, Launch URL, TTS Speak, Alert)
         val urlText = buildBaseDiscoveryDef("Browse URL", "browse_url").apply {
             put("state_topic", stateTopic)
@@ -2145,6 +2240,16 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
         publishButton("Clear Notifications", "clear_notify_btn", "{\"clearNotify\": true}", "mdi:bell-off")
         publishButton("Go Back", "go_back_btn", "{\"goBack\": true}", "mdi:arrow-left")
         publishButton("Open Settings", "settings_btn", "{\"settings\": true}", "mdi:cog", "config")
+        publishButton("Restart WallPanel", "restart_app_btn", "{\"restartApp\": true}", "mdi:application-cog", "config")
+        publishButton("Lock Screen", "lock_screen_btn", "{\"lockScreen\": true}", "mdi:lock")
+        val rebootBtn = buildBaseDiscoveryDef("Reboot Tablet", "reboot_tablet_btn").apply {
+            put("command_topic", cmdTopic)
+            put("payload_press", "{\"reboot\": true}")
+            put("device_class", "restart")
+            put("entity_category", "config")
+            put("icon", "mdi:restart")
+        }
+        publishMessage("$discPrefix/button/$clientId/reboot_tablet_btn/config", rebootBtn.toString(), true)
     }
 
     private fun clearMotionDetected() {

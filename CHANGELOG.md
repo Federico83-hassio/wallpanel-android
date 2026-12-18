@@ -4,6 +4,19 @@ Ogni build viene archiviata in `releases/` con nome `WallPanel-v<versionName>-<v
 
 ---
 
+## v0.17.0-mipad5 (`versionCode: 17001`) — 2026-12-18
+**APK:** `releases/WallPanel-v0.17.0-mipad5-17001.apk`
+
+### Novità
+- **Supporto Device Owner & Controllo Remoto di Sistema** (`WallPanelAdminReceiver`, `DeviceOwnerManager`, `OtaUpdateReceiver`, `PackageReplacedReceiver`):
+  - **Riavvio reale del tablet** (`DevicePolicyManager.reboot()`) via `/api/system/reboot`, MQTT `{"reboot": true}` e pulsante nativo Home Assistant `button.reboot_tablet`.
+  - **Blocco/spegnimento schermo reale** (`lockNow()`) via `/api/system/lock`, MQTT `{"lockScreen": true}` e pulsante HA `button.lock_screen`.
+  - **Riavvio app WallPanel** via `/api/system/restart-app`, MQTT `{"restartApp": true}` e pulsante HA `button.restart_app` (funziona anche senza Device Owner).
+  - **Aggiornamento APK OTA silenzioso dal browser** (`POST /api/ota/upload` con streaming diretto su file a zero consumo RAM + `POST /api/ota/url` / MQTT `otaUrl`) con **riavvio automatico di WallPanel** al termine (`ACTION_MY_PACKAGE_REPLACED`).
+  - Sezione dedicata **Sistema, Riavvio & Aggiornamento OTA** nel Pannello Web (`http://<ip>:2971`) con badge stato Device Owner, progress bar upload APK e guida comando `dpm set-device-owner`, più `binary_sensor.device_owner` in Home Assistant Discovery.
+
+---
+
 ## v0.16.2-mipad5 (`versionCode: 16201`) — 2026-12-18
 **APK:** `releases/WallPanel-v0.16.2-mipad5-16201.apk`
 

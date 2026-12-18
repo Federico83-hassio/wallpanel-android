@@ -84,6 +84,10 @@ class MqttUtils {
         const val COMMAND_GO_BACK = "goBack"
         const val COMMAND_GO_FORWARD = "goForward"
         const val COMMAND_LAUNCH_APP = "launchApp"
+        const val COMMAND_REBOOT = "reboot"
+        const val COMMAND_LOCK_SCREEN = "lockScreen"
+        const val COMMAND_RESTART_APP = "restartApp"
+        const val COMMAND_OTA_URL = "otaUrl"
 
         private val topicsList = ArrayList<String>()
 

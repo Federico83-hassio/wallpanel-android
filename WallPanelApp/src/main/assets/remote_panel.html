@@ -638,6 +638,42 @@
       </div>
     </section>
 
+    <!-- SISTEMA, RIAVVIO & AGGIORNAMENTO OTA (DEVICE OWNER) -->
+    <section class="card full">
+      <h2>
+        <span>Sistema, Riavvio &amp; Aggiornamento OTA (Device Owner)</span>
+        <span class="row">
+          <span class="badge"><span class="dot" id="dotDeviceOwner"></span><span id="lblDeviceOwner">Device Owner: --</span></span>
+          <span class="badge" id="lblOtaStatus">OTA: idle</span>
+        </span>
+      </h2>
+
+      <div class="row" style="margin-bottom:14px;">
+        <button onclick="systemAction('/api/system/restart-app', 'Riavviare l\'app WallPanel?')">↻ Riavvia App WallPanel</button>
+        <button onclick="systemAction('/api/system/lock', null)">🔒 Blocca / Spegni Schermo</button>
+        <button class="danger" onclick="systemAction('/api/system/reboot', 'Vuoi davvero RIAVVIARE completamente il tablet?')">⏻ Riavvia Tablet (Device Owner)</button>
+      </div>
+
+      <div class="sub-title">Aggiornamento APK OTA (silenzioso se Device Owner è attivo)</div>
+      <div class="row" style="margin-bottom:10px;">
+        <input type="file" id="otaFileInput" accept=".apk" style="flex:1 1 260px; padding:7px; background:var(--bg); border:1px solid var(--border); border-radius:8px; color:var(--text);">
+        <button class="primary" id="btnOtaUpload" onclick="uploadOtaApk()">⬆ Carica e Installa APK</button>
+      </div>
+
+      <div class="row">
+        <input type="url" id="otaUrlInput" class="grow" placeholder="Oppure URL diretto a un file .apk (es. http://192.168.1.x:8000/WallPanel.apk)">
+        <button onclick="installOtaUrl()">Installa da URL</button>
+      </div>
+
+      <details style="margin-top:12px; padding:10px 12px; background:var(--bg);">
+        <summary style="font-size:0.84rem;">Come attivare Device Owner (1 sola volta via cavo USB, senza root)</summary>
+        <p style="font-size:0.8rem; color:var(--muted); margin:8px 0 6px;">
+          Su Android, prima di lanciare il comando rimuovi temporaneamente gli account Google/Mi dal tablet (potrai riaggiungerli subito dopo), abilita <strong>Debug USB</strong> e <strong>Debug USB (Impostazioni di sicurezza)</strong> su HyperOS, poi esegui dal PC:
+        </p>
+        <pre style="margin:0;">adb shell dpm set-device-owner xyz.wallpanel.app/.admin.WallPanelAdminReceiver</pre>
+      </details>
+    </section>
+
     <!-- IMPOSTAZIONI REMOTE & ADDITIONAL SETTINGS -->
     <section class="card full">
       <h2>
@@ -987,6 +1023,17 @@ function renderState(s) {
     el.style.color = s.ttsReady ? 'var(--ok)' : 'var(--warn)';
   }
 
+  const dotDo = document.getElementById('dotDeviceOwner');
+  const lblDo = document.getElementById('lblDeviceOwner');
+  if (dotDo && lblDo) {
+    dotDo.className = 'dot ' + (s.deviceOwner ? 'ok' : 'warn');
+    lblDo.textContent = s.deviceOwner ? 'Device Owner: ATTIVO' : (s.deviceAdmin ? 'Device Admin (solo blocco)' : 'Device Owner: NON ATTIVO');
+  }
+  const lblOta = document.getElementById('lblOtaStatus');
+  if (lblOta && typeof s.otaStatus === 'string') {
+    lblOta.textContent = 'OTA: ' + s.otaStatus;
+  }
+
   if (Array.isArray(s.dashboards)) {
     dashboards = s.dashboards;
     renderPresets();
@@ -1103,6 +1150,73 @@ async function clearAllNotify() {
   });
   showToast('Notifiche chiuse');
   setTimeout(loadState, 250);
+}
+
+async function systemAction(endpoint, confirmMsg) {
+  if (confirmMsg && !confirm(confirmMsg)) return;
+  try {
+    const res = await fetch(endpoint, { method: 'POST' });
+    const data = await res.json();
+    showToast(data.message || (data.result ? 'Comando eseguito' : 'Operazione non riuscita'), !data.result);
+    setTimeout(loadState, 600);
+  } catch (e) {
+    showToast('Errore di connessione al tablet', true);
+  }
+}
+
+async function installOtaUrl() {
+  const url = document.getElementById('otaUrlInput').value.trim();
+  if (!url) return showToast('Inserisci un URL .apk valido', true);
+  try {
+    const res = await fetch('/api/ota/url', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url })
+    });
+    const data = await res.json();
+    showToast(data.message || (data.result ? 'OTA avviato' : 'Errore OTA'), !data.result);
+    setTimeout(loadState, 500);
+  } catch (e) {
+    showToast('Errore invio OTA URL', true);
+  }
+}
+
+function uploadOtaApk() {
+  const input = document.getElementById('otaFileInput');
+  const file = input.files && input.files[0];
+  if (!file) return showToast('Seleziona prima un file .apk', true);
+  const btn = document.getElementById('btnOtaUpload');
+  const lblOta = document.getElementById('lblOtaStatus');
+  btn.disabled = true;
+  btn.textContent = 'Caricamento 0%...';
+
+  const xhr = new XMLHttpRequest();
+  xhr.open('POST', '/api/ota/upload', true);
+  xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+  xhr.upload.onprogress = (ev) => {
+    if (ev.lengthComputable) {
+      const pct = Math.round((ev.loaded / ev.total) * 100);
+      btn.textContent = `Caricamento ${pct}%...`;
+      if (lblOta) lblOta.textContent = `OTA: upload ${pct}%`;
+    }
+  };
+  xhr.onload = () => {
+    btn.disabled = false;
+    btn.textContent = '⬆ Carica e Installa APK';
+    try {
+      const data = JSON.parse(xhr.responseText);
+      showToast(data.message || (data.result ? 'OTA avviato' : 'Errore OTA'), !data.result);
+    } catch (_) {
+      showToast('Risposta ricevuta dal tablet');
+    }
+    setTimeout(loadState, 1500);
+  };
+  xhr.onerror = () => {
+    btn.disabled = false;
+    btn.textContent = '⬆ Carica e Installa APK';
+    showToast('Errore di rete durante l\'upload APK', true);
+  };
+  xhr.send(file);
 }
 
 function escapeHtml(str) {
@@ -1483,6 +1597,15 @@ curl -X POST ${base}/api/notify/clear -H "Content-Type: application/json" \\
 #
 # Quando premi "Fatto" sul tablet, WallPanel pubblica su wallpanel/mywallpanel/event/notify:
 #   {"id":"lavatrice","title":"Lavatrice terminata","action":"dismissed","timestamp":"11:45"}
+
+# Riavvia tablet (Device Owner) o blocca schermo / riavvia app
+curl -X POST ${base}/api/system/reboot
+curl -X POST ${base}/api/system/lock
+curl -X POST ${base}/api/system/restart-app
+
+# Aggiornamento APK OTA silenzioso via upload binario diretto dal PC
+curl -X POST ${base}/api/ota/upload -H "Content-Type: application/octet-stream" \\
+  --data-binary @WallPanel-v0.17.0-mipad5-17001.apk
 
 # Leggi / modifica impostazioni remote
 curl ${base}/api/settings
