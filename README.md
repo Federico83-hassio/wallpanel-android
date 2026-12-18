@@ -1,5 +1,7 @@
 # WallPanel Android (Modernized Fork)
 
+🇬🇧 **English** | 🇮🇹 [Italiano](README.it.md)
+
 A modernized, actively updated fork of [TheTimeWalker/wallpanel-android](https://github.com/TheTimeWalker/wallpanel-android) for Android 8–15 (SDK 35) tablets — tested on Xiaomi HyperOS, Android 13–15 devices, and Waydroid, and designed for deep **Home Assistant** integration.
 
 > **Upstream Notice:** The original `TheTimeWalker/wallpanel-android` repository was archived in 2022. This fork updates the toolchain (Gradle 8.10, AGP 8.7, Kotlin 1.9, Java 17, Android SDK 35), fixes modern Android / HyperOS issues, and adds a full Web Remote Control Panel, Home Assistant MQTT Auto-Discovery controls, native pop-up notifications, modern MJPEG streaming, and Device Owner silent OTA updates.
@@ -74,7 +76,7 @@ Android only allows setting a Device Owner when **no user accounts** (Google, Xi
    ```bash
    adb shell dpm set-device-owner xyz.wallpanel.app/.admin.WallPanelAdminReceiver
    ```
-4. Verify in `http://<tablet-ip>:2971` under **Sistema, Riavvio & Aggiornamento OTA** that **Device Owner attivo** is green.
+4. Verify in `http://<tablet-ip>:2971` under **System & OTA** that **Device Owner: ACTIVE** is green.
 
 ---
 
@@ -91,8 +93,8 @@ data:
         "id": "washer",
         "title": "Washing Machine Done",
         "message": "The laundry cycle has finished.",
-        "icon": "washer",
-        "color": "#22c55e",
+        "icon": "washing_machine",
+        "type": "success",
         "duration": 0,
         "sound": "none",
         "wake": true
