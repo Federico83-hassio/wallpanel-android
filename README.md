@@ -1,90 +1,148 @@
-# ARCHIVED
+# WallPanel Android (Modernized Fork)
 
-This project is now archived. As the maintainer of this project since 2022, I unfortunately didn't really live up to the standards to properly maintain this project. When taking over as maintainer, I was at the time motivated to work on it. However, in the coming years I have realized that with not having as much deep knowledge at native development, I wasn't able to work on it how I imagined to do. Additionally, I had more trouble really motivating myself, taking the necesssary free time and wrapping around developing this app. I then realized lately, that I personally haven't been using this app as extensively as I thought I would since I ended up only having one wall panel - which uses the Home Assistant companion app for this task. After ignoring issues and notifications all around, I've decided to archive this repository instead of disappointing additional people.
+A modernized, actively updated fork of [TheTimeWalker/wallpanel-android](https://github.com/TheTimeWalker/wallpanel-android) for Android 8–15 (SDK 35) tablets — originally built and tested on **Xiaomi Mi Pad 5 (HyperOS / Android 13)**, **Xiaomi Pad 7 Pro**, and **Waydroid**, and designed for deep **Home Assistant** integration.
 
-If anybody else wants to step up on continuing development and maintaining this project, you can contact me in the e-mail address inside the app and we can organize the transfer of the project, transfer for Google Play app, its signing keys, domain, and everything in-between.
+> **Upstream Notice:** The original `TheTimeWalker/wallpanel-android` repository was archived in 2022. This fork updates the toolchain (Gradle 8.10, AGP 8.7, Kotlin 1.9, Java 17, Android SDK 35), fixes modern Android / HyperOS issues, and adds a full Web Remote Control Panel, Home Assistant MQTT Auto-Discovery controls, native pop-up notifications, modern MJPEG streaming, and Device Owner silent OTA updates.
 
-Thank you!
+---
 
-# WallPanel
+## Key Features
 
-WallPanel is an Android application for Web Based Dashboards and Home Automation Platforms. You can either sideload the application to your Android device from the [release section](https://github.com/thetimewalker/wallpanel-android/releases) or install the application from [Google Play](https://play.google.com/store/apps/details?id=xyz.wallpanel.app).
+### Modern Android & HyperOS Compatibility
+- Targets **Android 8.0+ (`minSdk 26`)**, compiled against **Android 15 (`compileSdk 35`, `targetSdk 34`)**.
+- Removed deprecated Firebase/Crashlytics, LeakCanary in release, `RenderScript`, and legacy support libraries.
+- Fixed Android 13–15 foreground service types (`camera`, `dataSync`, `specialUse`), `POST_NOTIFICATIONS`, `PendingIntent.FLAG_IMMUTABLE`, `WindowInsetsControllerCompat` immersive fullscreen, and HyperOS memory trim crashes.
 
-<a href='https://play.google.com/store/apps/details?id=xyz.wallpanel.app&pcampaignid=pcampaignidMKT-Other-global-all-co-prtnr-py-PartBadge-Mar2515-1'><img alt='Get it on Google Play' src='https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png' width='240'/></a>
+### Embedded Web Remote Control Panel (`http://<tablet-ip>:2971`)
+- Built-in offline web UI served directly by the tablet on port `2971` (enabled by default).
+- Full live dashboard control: switch URLs, manage persistent **Dashboard Presets**, reload, clear cache, adjust brightness, real system media volume, fullscreen, dark theme, zoom, wake/screensaver, and TTS test.
+- Complete **Additional Settings** editor (MQTT, HTTP/MJPEG, Camera/Motion/Face/QR, Sensors, Screen/Screensaver, General & Settings PIN toggle) with instant live hot-reload.
+- CORS-enabled REST API: `GET /api/state`, `POST /api/command`, `GET/POST /api/dashboards`, `GET/POST /api/settings`, `POST /api/notify`, `POST /api/notify/clear`, `POST /api/system/*`, `POST /api/ota/*`.
 
-## Screenshots
+### Deep Home Assistant MQTT Auto-Discovery
+- Automatically creates native Home Assistant entities (`select`, `text`, `number`, `switch`, `button`, `binary_sensor`, `sensor`) for:
+  - Dashboard preset selector (`select.dashboard_preset`) & URL text input
+  - Brightness, system volume, zoom, fullscreen, dark theme, screensaver, camera stream
+  - Battery, charging, Wi-Fi RSSI, light/temperature/pressure sensors, motion/face/QR binary sensors
+  - Active pop-up notifications count & Clear All button
+  - Device Owner status, Restart App, Lock Screen, and Reboot Tablet buttons
 
-<img src="img/dashboard2.png" width="640" />
-<img src="img/dashboard3.png" width="640" />
-<img src="img/dashboard1.png" width="640" />
+### Native Smart Home Pop-up Notifications
+- Full-screen overlay banners (top, center, or bottom) ideal for appliance alerts, doorbell rings, or alarms.
+- Supports ID/tag replacement & stacking, `HH:mm` timestamp, 16 built-in icons, color presets, persistent (`duration: 0`) or countdown auto-dismiss, optional wake/sound/TTS, and clickable action buttons (e.g. *Open Camera*).
+- Triggerable via REST (`POST /api/notify`) or MQTT (`<baseTopic>command` with `notify` / `clearNotify`).
 
-## Support
+### Reliable Text-to-Speech (Android 11+)
+- Added Android 11+ `<queries>` package visibility for TTS engines (`com.google.android.tts`, eSpeak NG, etc.).
+- Rebuilt `TextToSpeechModule` on Main Looper with message queueing, `AudioAttributes` on `STREAM_MUSIC`, locale fallback, and live `ttsReady` / `ttsStatus` diagnostics in `/api/state`.
 
-For issues, feature requests, use the [Github issues tracker](https://github.com/thetimewalker/wallpanel-android/issues). For examples and to learn how to use each feature, visit [WallPanel Documentation](https://wallpanel.xyz/).
+### Modern Camera MJPEG Stream & Snapshot
+- Replaced deprecated `RenderScript` + `AsyncTask` pipeline with native `android.graphics.YuvImage` + `DisplayManager` rotation on a dedicated executor.
+- Fixed `Max streams exceeded` hangs via socket close callbacks and oldest-client eviction.
+- Exposes both **`GET /camera/stream`** (`multipart/x-mixed-replace; boundary=jpgboundary`) and **`GET /camera/snapshot`** (`image/jpeg`).
 
-### Common Issues
+### Device Owner: Remote Reboot, Lock & Silent OTA Updates
+- Includes `DeviceAdminReceiver` (`xyz.wallpanel.app/.admin.WallPanelAdminReceiver`) and automatic relaunch after app updates (`ACTION_MY_PACKAGE_REPLACED`).
+- When granted Device Owner once via ADB, unlocks:
+  - Remote **Reboot Tablet** & **Lock Screen** from the web UI, REST API, or Home Assistant.
+  - **Silent OTA APK updates** directly from the browser (`POST /api/ota/upload` or `POST /api/ota/url`) — no need to physically touch the wall-mounted tablet ever again.
 
-Rendering issues with the webpage you are trying to view. Android applications use a component to render webpages, it's called the WebView component. WebView is not the same as Google Chrome app, it does not render the pages the same. The biggest issue is that your version of WebView is not capable of rendering the webpage you are trying to view. The only way possible to fix this issue is to update the WebView component (from Google Play Store), use a different webpage, or update your device OS.
+---
 
-## Features
+## Security Notice
 
-- Web Based Dashboards and Home Automation Platforms support.
-- Set application as Android Home screen (optional)
-- Use code to access the settings and make the settings button invisible.
-- Camera support for streaming video, motion detection, face detection, and QR Code reading.
-- Google Text-to-Speech support to speak notification messages using MQTT or HTTP.
-- MQTT or HTTP commands to remotely control device and application (url, brightness, wake, etc.).
-- Sensor data reporting for the device (temperature, light, pressure, battery).
-- Streaming MJPEG server support using the device camera.
-- Screensaver feature that can be dismissed with motion or face detection.
-- Support for Android 4.4 (API level 19) and greater devices.
-- Support for launching external applications using intent URL
+> [!WARNING]
+> The local HTTP server on port **`2971`** does **not** enforce authentication. It is intended exclusively for **trusted local home networks (LAN)** behind your router/firewall. Never expose port `2971` directly to the public internet.
 
-## Hardware & Software
-
-- Android Device running Android OS 4.4 or greater. Note: The WebView shipped with Android 4.4 (KitKat) is based on the same code as Chrome for Android version 30. This WebView does not have full feature parity with Chrome for Android and is given the version number 30.0.0.0.
-
-**_ If you have need support for older Android 4.0 devices (those below Android 4.4), you want to use the [legacy](https://github.com/thanksmister/wallpanel-android-legacy) version of the application. Alternatively you can download an APK from the release section prior to release v0.8.8-beta.6 _**
+---
 
 ## Quick Start
 
-You can either side load the application to your device from the [release section](https://github.com/thetimewalker/wallpanel-android/releases) or install the application from [Google Play](https://play.google.com/store/apps/details?id=xyz.wallpanel.app). The application will open to the welcome page with a link to update the settings. Open the settings by clicking the dashboard floating icon. In the settings, set your web page or home automation platform url. Also set the code for accessing the settings, the default is 1234.
+1. Download the latest APK from **Releases** (or build it locally with Docker — see below) and install it on your Android 8.0+ tablet.
+2. Open WallPanel and grant requested permissions (Camera, Notifications, Display over other apps, Modify system settings).
+3. Open `http://<tablet-ip>:2971` from any browser on your LAN to configure your Home Assistant URL, MQTT broker, dashboard presets, camera, and additional settings.
 
-## Building the Application
+---
 
-To build the application locally, checkout the code from Github and load the project into Android Studio with Android API 31 or higher. You will need to remove the Firebase dependency in the build.gradle file, this is not required. Remove the following dependencies:
+## Enabling Device Owner (Optional — for Reboot & Silent OTA)
 
+Android only allows setting a Device Owner when **no user accounts** (Google, Xiaomi, etc.) are configured on the device (e.g. after a factory reset or after temporarily removing accounts). Once activated, you can re-add your Google account if needed for Play Store / WebView updates.
+
+1. Enable **Developer Options → USB Debugging** on the tablet.
+2. Install WallPanel and open it once.
+3. Connect via USB (or wireless ADB) and run:
+   ```bash
+   adb shell dpm set-device-owner xyz.wallpanel.app/.admin.WallPanelAdminReceiver
+   ```
+4. Verify in `http://<tablet-ip>:2971` under **Sistema, Riavvio & Aggiornamento OTA** that **Device Owner attivo** is green.
+
+---
+
+## Home Assistant Examples
+
+### Send a Pop-up Notification via MQTT
+```yaml
+service: mqtt.publish
+data:
+  topic: "wallpanel/mipad/command"
+  payload: >
+    {
+      "notify": {
+        "id": "washer",
+        "title": "Washing Machine Done",
+        "message": "The laundry cycle has finished.",
+        "icon": "washer",
+        "color": "#22c55e",
+        "duration": 0,
+        "sound": "none",
+        "wake": true
+      }
+    }
 ```
-apply plugin: 'com.google.firebase.crashlytics'
 
-implementation 'com.google.firebase:firebase-core:20.1.1'
-implementation 'com.google.firebase:firebase-crashlytics-ktx'
-implementation 'com.google.firebase:firebase-analytics-ktx'
+### Add the Tablet Camera to Home Assistant (MJPEG)
+In Home Assistant → **Settings → Devices & Services → Add Integration → MJPEG IP Camera**:
+- **MJPEG URL:** `http://<tablet-ip>:2971/camera/stream`
+- **Still Image URL:** `http://<tablet-ip>:2971/camera/snapshot`
+
+---
+
+## Building from Source (Docker — Recommended)
+
+No local Java or Android SDK installation required. Build the included Docker image once and compile reproducible release APKs:
+
+```bash
+# 1. Build the builder image (JDK 17 + Android SDK 35)
+docker build -t wallpanel-android-builder .
+
+# 2. Build the release APK (automatically archived to ./releases/)
+docker run --rm -u $(id -u):$(id -g) \
+  -e GRADLE_USER_HOME=/workspace/.gradle-cache \
+  -e ANDROID_USER_HOME=/workspace/.gradle-cache/.android \
+  -e HOME=/workspace/.gradle-cache \
+  -v "$(pwd):/workspace" \
+  wallpanel-android-builder ./gradlew assembleRelease --no-daemon
 ```
 
-Remove this if you are building the application for devices that do not support Google Services.
+### Custom Release Signing (Optional)
+By default, `assembleRelease` signs with the debug keystore so local upgrades stay simple. To sign with your own release keystore, pass:
 
+```bash
+WALLPANEL_KEYSTORE_PATH=/path/to/release.keystore
+WALLPANEL_KEYSTORE_PASSWORD=...
+WALLPANEL_KEY_ALIAS=...
+WALLPANEL_KEY_PASSWORD=...
 ```
-apply plugin: 'com.google.gms.google-services'
 
-implementation 'com.google.android.gms:play-services-vision:20.1.3'
-```
+See [CHANGELOG.md](CHANGELOG.md) for the complete version history.
 
-The project should compile normally.
+---
 
-## Limitations
+## Credits & License
 
-Android devices use WebView to render webpages, This WebView does not have full feature parity with Chrome for Android and therefore pages that render in Chrome may not render nicely in Wall Panel. For example, WebView that shipped with Android 4.4 (KitKat) devices is based on the same code as Chrome for Android version 30.
+Licensed under the **[Apache License 2.0](LICENSE)**.
 
-This WebView does not have full feature parity with Chrome for Android and is given the version number 30.0.0.0. If you find that you cannot render a webpage, it is most likely that the version of WebView on your device does not support the CSS/HTML of that page. You have little recourse but to update the webpage, as there is nothing to be done to the WebView to make it compatible with your code.
-
-Setting WallPanel as the default Home application will always load this application as your home. Removing this feature is difficutl without uninstalling the application. So please do this is you wish to use the application as a "kiosk" type application.
-
-## Contribution
-
-All are welcome to propose a feature request, report or bug, or contribute to the project by updating examples or with a PR for new features. Thanks to all the [contributes](https://github.com/thetimewalker/wallpanel-android/graphs/contributors) who have contributed to the project!
-
-## Special Thanks
-
-- [ThanksMister](https://github.com/thanksmister) for maintaining and continued development of [WallPanel](https://github.com/thanksmister/wallpanel-android/) for multiple years.
-- [quadportnick](https://github.com/quadportnick) for starting [the original WallPanel (formerly HomeDash)](https://github.com/WallPanel-Project/wallpanel-android).
+Original project & maintainers:
+- [TheTimeWalker](https://github.com/TheTimeWalker/wallpanel-android)
+- [ThanksMister](https://github.com/thanksmister/wallpanel-android)
+- [quadportnick](https://github.com/WallPanel-Project/wallpanel-android) (original WallPanel / HomeDash)

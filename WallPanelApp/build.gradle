@@ -45,6 +45,18 @@ android {
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    def ksPath = System.getenv("WALLPANEL_KEYSTORE_PATH")
+    if (ksPath) {
+        signingConfigs {
+            release {
+                storeFile file(ksPath)
+                storePassword System.getenv("WALLPANEL_KEYSTORE_PASSWORD") ?: ""
+                keyAlias System.getenv("WALLPANEL_KEY_ALIAS") ?: ""
+                keyPassword System.getenv("WALLPANEL_KEY_PASSWORD") ?: ""
+            }
+        }
+    }
+
     buildTypes {
         debug {
             applicationIdSuffix ""
@@ -52,7 +64,7 @@ android {
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-            signingConfig signingConfigs.debug
+            signingConfig ksPath ? signingConfigs.release : signingConfigs.debug
         }
     }
 
