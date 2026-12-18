@@ -768,10 +768,10 @@
             <input type="number" id="setHttpMjpegMax" min="1" max="10" value="1">
           </div>
           <div class="field grow">
-            <label>URL Stream MJPEG</label>
+            <label>URL Stream MJPEG &amp; Snapshot</label>
             <div class="current-url-box" style="margin:0;">
-              <a id="linkMjpegStream" href="/camera/stream" target="_blank" style="color:var(--accent);">/camera/stream</a>
-              <span style="color:var(--muted);"> (richiede Fotocamera + MJPEG attivi)</span>
+              Stream: <a id="linkMjpegStream" href="/camera/stream" target="_blank" style="color:var(--accent);">/camera/stream</a><br>
+              Snapshot: <a id="linkCameraSnapshot" href="/camera/snapshot" target="_blank" style="color:var(--accent);">/camera/snapshot</a>
             </div>
           </div>
         </div>
@@ -1402,6 +1402,11 @@ async function loadSettings() {
     const mjpegLink = document.getElementById('linkMjpegStream');
     mjpegLink.textContent = `${location.protocol}//${location.hostname}:${st.httpPort || 2971}/camera/stream`;
     mjpegLink.href = `${location.protocol}//${location.hostname}:${st.httpPort || 2971}/camera/stream`;
+    const snapLink = document.getElementById('linkCameraSnapshot');
+    if (snapLink) {
+      snapLink.textContent = `${location.protocol}//${location.hostname}:${st.httpPort || 2971}/camera/snapshot`;
+      snapLink.href = `${location.protocol}//${location.hostname}:${st.httpPort || 2971}/camera/snapshot`;
+    }
 
     // Camera / Motion / Face / QR
     document.getElementById('chkCamEnabled').checked = !!st.cameraEnabled;

@@ -19,14 +19,17 @@ package xyz.wallpanel.app.modules
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.ImageFormat
 import android.graphics.Matrix
+import android.graphics.Rect
+import android.graphics.YuvImage
 import android.hardware.Camera
-import android.os.AsyncTask
+import android.hardware.display.DisplayManager
 import android.os.Handler
 import android.os.Looper
-import android.renderscript.*
+import android.view.Display
 import android.view.Surface
-import android.view.WindowManager
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import com.google.android.gms.vision.*
@@ -42,7 +45,8 @@ import xyz.wallpanel.app.ui.views.CameraSourcePreview
 import timber.log.Timber
 import java.io.ByteArrayOutputStream
 import java.io.IOException
-import java.lang.ref.WeakReference
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 
@@ -61,19 +65,19 @@ constructor(private val context: Context) {
     private var motionDetectorProcessor: MultiProcessor<Motion>? = null
     private var streamDetectorProcessor: MultiProcessor<Stream>? = null
     private val byteArray = MutableLiveData<ByteArray>()
-    private var bitmapComplete = true;
-    private var byteArrayCreateTask: ByteArrayTask? = null
+    private val frameBusy = AtomicBoolean(false)
+    private val jpegExecutor = Executors.newSingleThreadExecutor()
     private var cameraOrientation: Int = 0
     private var cameraPreview: CameraSourcePreview? = null
     private val bitmapCompleteHandler = Handler(Looper.getMainLooper())
-    private val bitcoinCompleteRunnable = Runnable { bitmapComplete = true }
+    private val frameReadyRunnable = Runnable { frameBusy.set(false) }
 
     fun getJpeg(): LiveData<ByteArray> {
         return byteArray
     }
 
     private fun setJpeg(value: ByteArray) {
-        this.byteArray.value = value
+        this.byteArray.postValue(value)
     }
 
     fun stopCamera() {
@@ -81,11 +85,9 @@ constructor(private val context: Context) {
 
         cameraPreview?.stop()
         cameraPreview = null
-        
-        bitmapCompleteHandler.removeCallbacks(bitcoinCompleteRunnable)
 
-        byteArrayCreateTask?.cancel(true)
-        byteArrayCreateTask = null
+        bitmapCompleteHandler.removeCallbacks(frameReadyRunnable)
+        frameBusy.set(false)
 
         cameraSource?.release()
         cameraSource = null
@@ -268,41 +270,38 @@ constructor(private val context: Context) {
         val multiDetectorBuilder = MultiDetector.Builder()
         var detectorAdded = false
         if (configuration.cameraEnabled && configuration.httpMJPEGEnabled) {
-            val renderScript = RenderScript.create(this.context)
             streamDetector = StreamingDetector.Builder().build()
             streamDetectorProcessor = MultiProcessor.Builder<Stream> {
                 object : Tracker<Stream>() {
                     override fun onUpdate(p0: Detector.Detections<Stream>, stream: Stream) {
                         super.onUpdate(p0, stream)
-                        if (stream.byteArray != null && bitmapComplete) {
-                            byteArrayCreateTask = ByteArrayTask(context, renderScript, object : OnCompleteListener {
-                                override fun onComplete(byteArray: ByteArray?) {
-                                    byteArray?.let {
-                                        setJpeg(it)
+                        val rawBytes = stream.byteArray ?: return
+                        val w = stream.width ?: return
+                        val h = stream.height ?: return
+                        if (frameBusy.compareAndSet(false, true)) {
+                            val nv21Copy = rawBytes.copyOf()
+                            val orientation = cameraOrientation
+                            val userRotate = configuration.cameraRotate
+                            val fps = configuration.cameraFPS
+                            jpegExecutor.execute {
+                                try {
+                                    val jpeg = encodeNv21ToJpeg(nv21Copy, w, h, orientation, userRotate)
+                                    if (jpeg != null) {
+                                        setJpeg(jpeg)
                                     }
-                                    // For slower FPS settings we lower the rate at which we generate the bitmap to save CPU power by only
-                                    // setting the bitmapComplete flag on a delay based on the current FPS settings
-                                    when {
-                                        configuration.cameraFPS <= 5 -> {
-                                            bitmapCompleteHandler.postDelayed(bitcoinCompleteRunnable, DELAY_5_FPS)
-                                        }
-                                        configuration.cameraFPS <= 10 -> {
-                                            bitmapCompleteHandler.postDelayed(bitcoinCompleteRunnable, DELAY_10_FPS)
-                                        }
-                                        configuration.cameraFPS <= 15 -> {
-                                            bitmapCompleteHandler.postDelayed(bitcoinCompleteRunnable, DELAY_15_FPS)
-                                        }
-                                        configuration.cameraFPS <= 20 -> {
-                                            bitmapCompleteHandler.postDelayed(bitcoinCompleteRunnable, DELAY_20_FPS)
-                                        }
-                                        else -> {
-                                            bitmapComplete = true
-                                        }
+                                } catch (e: Exception) {
+                                    Timber.e(e, "Failed to encode MJPEG frame")
+                                } finally {
+                                    val delayMs = when {
+                                        fps <= 5f -> DELAY_5_FPS
+                                        fps <= 10f -> DELAY_10_FPS
+                                        fps <= 15f -> DELAY_15_FPS
+                                        fps <= 20f -> DELAY_20_FPS
+                                        else -> 40L
                                     }
+                                    bitmapCompleteHandler.postDelayed(frameReadyRunnable, delayMs)
                                 }
-                            })
-                            byteArrayCreateTask?.execute(stream.byteArray, stream.width, stream.height, cameraOrientation, configuration.cameraRotate)
-                            bitmapComplete = false
+                            }
                         }
                     }
                 }
@@ -404,86 +403,49 @@ constructor(private val context: Context) {
                 .build()
     }
 
-    interface OnCompleteListener {
-        fun onComplete(byteArray: ByteArray?)
+    private fun getDisplayRotation(): Int {
+        return try {
+            val dm = context.getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager
+            dm?.getDisplay(Display.DEFAULT_DISPLAY)?.rotation ?: Surface.ROTATION_0
+        } catch (_: Exception) {
+            Surface.ROTATION_0
+        }
     }
 
-    class ByteArrayTask(context: Context, private val renderScript: RenderScript?, private val onCompleteListener: OnCompleteListener) : AsyncTask<Any, Void, ByteArray>() {
+    private fun encodeNv21ToJpeg(
+        nv21: ByteArray,
+        width: Int,
+        height: Int,
+        orientation: Int,
+        userRotation: Float
+    ): ByteArray? {
+        val yuvImage = YuvImage(nv21, ImageFormat.NV21, width, height, null)
+        val rawJpegStream = ByteArrayOutputStream()
+        yuvImage.compressToJpeg(Rect(0, 0, width, height), 80, rawJpegStream)
+        val rawJpeg = rawJpegStream.toByteArray()
 
-        private val contextRef: WeakReference<Context> = WeakReference(context)
-
-        override fun doInBackground(vararg params: Any): ByteArray? {
-            if (isCancelled) {
-                return null
-            }
-            val byteArray = params[0] as ByteArray
-            val width = params[1] as Int
-            val height = params[2] as Int
-            val orientation = params[3] as Int
-            val rotation = params[4] as Float
-
-            val windowService = contextRef.get()!!.getSystemService(Context.WINDOW_SERVICE) as WindowManager
-            val currentRotation = windowService.defaultDisplay.rotation
-            val nv21Bitmap = nv21ToBitmap(renderScript, byteArray, width, height)
-            var rotate = orientation
-
-            when (currentRotation) {
-                Surface.ROTATION_90 -> {
-                    rotate -= 90
-                }
-                Surface.ROTATION_180 -> {
-                    rotate -= 180
-                }
-                Surface.ROTATION_270 -> {
-                    rotate -= 270
-                }
-                Surface.ROTATION_0 -> {
-                    // na-da
-                }
-            }
-
-            rotate %= 360
-            rotate += rotation.toInt()
-
-            val matrix = Matrix()
-            matrix.postRotate(rotate.toFloat())
-            val bitmap = Bitmap.createBitmap(nv21Bitmap, 0, 0, width, height, matrix, true)
-            val stream = ByteArrayOutputStream()
-            bitmap.compress(Bitmap.CompressFormat.JPEG, 80, stream)
-            val byteArrayOut = stream.toByteArray()
-            bitmap.recycle()
-
-            return byteArrayOut
+        var rotate = orientation
+        when (getDisplayRotation()) {
+            Surface.ROTATION_90 -> rotate -= 90
+            Surface.ROTATION_180 -> rotate -= 180
+            Surface.ROTATION_270 -> rotate -= 270
+            Surface.ROTATION_0 -> Unit
+        }
+        rotate = ((rotate + userRotation.toInt()) % 360 + 360) % 360
+        if (rotate == 0) {
+            return rawJpeg
         }
 
-        override fun onPostExecute(result: ByteArray?) {
-            super.onPostExecute(result)
-            if (isCancelled) {
-                return
-            }
-            onCompleteListener.onComplete(result)
+        val decoded = BitmapFactory.decodeByteArray(rawJpeg, 0, rawJpeg.size) ?: return rawJpeg
+        val matrix = Matrix().apply { postRotate(rotate.toFloat()) }
+        val rotated = Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, matrix, true)
+        if (rotated !== decoded) {
+            decoded.recycle()
         }
-
-        private fun nv21ToBitmap(rs: RenderScript?, yuvByteArray: ByteArray, width: Int, height: Int): Bitmap {
-
-            val yuvToRgbIntrinsic = ScriptIntrinsicYuvToRGB.create(rs, Element.U8_4(rs))
-
-            val yuvType = Type.Builder(rs, Element.U8(rs)).setX(yuvByteArray.size)
-            val allocationIn = Allocation.createTyped(rs, yuvType.create(), Allocation.USAGE_SCRIPT)
-
-            val rgbaType = Type.Builder(rs, Element.RGBA_8888(rs)).setX(width).setY(height)
-            val allocationOut = Allocation.createTyped(rs, rgbaType.create(), Allocation.USAGE_SCRIPT)
-
-            allocationIn.copyFrom(yuvByteArray)
-
-            yuvToRgbIntrinsic.setInput(allocationIn)
-            yuvToRgbIntrinsic.forEach(allocationOut)
-
-            val bmpout = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-            allocationOut.copyTo(bmpout)
-
-            return bmpout
-        }
+        val out = ByteArrayOutputStream()
+        rotated.compress(Bitmap.CompressFormat.JPEG, 80, out)
+        rotated.recycle()
+        return out.toByteArray()
     }
 
     companion object {

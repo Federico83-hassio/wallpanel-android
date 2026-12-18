@@ -4,6 +4,17 @@ Ogni build viene archiviata in `releases/` con nome `WallPanel-v<versionName>-<v
 
 ---
 
+## v0.17.1-mipad5 (`versionCode: 17101`) — 2026-12-18
+**APK:** `releases/WallPanel-v0.17.1-mipad5-17101.apk`
+
+### Fix
+- **Streaming Fotocamera MJPEG su Android 13–15 / HyperOS (`CameraReader.kt`, `WallPanelService.kt`)**:
+  - Sostituito il vecchio `RenderScript` + `AsyncTask` + `windowService.defaultDisplay` (che fallivano su Android 12+/13+ bloccando per sempre `bitmapComplete = false`) con `android.graphics.YuvImage` nativo, `DisplayManager` e `ExecutorService` con `try/finally`.
+  - Risolto il blocco **`Max streams exceeded`**: pulizia automatica dei socket disconnessi tramite `setClosedCallback`, sostituzione del client più vecchio se si raggiunge il limite, scrittura thread-safe su `socket.server.post` e header standard `boundary=jpgboundary` compatibile con Chrome/Firefox/Home Assistant.
+  - Aggiunto endpoint **`GET /camera/snapshot`** (restituisce subito l'ultimo fotogramma `image/jpeg`, comodo per Home Assistant e test rapidi) con link nel tab *HTTP & MJPEG* del Pannello Web.
+
+---
+
 ## v0.17.0-mipad5 (`versionCode: 17001`) — 2026-12-18
 **APK:** `releases/WallPanel-v0.17.0-mipad5-17001.apk`
 

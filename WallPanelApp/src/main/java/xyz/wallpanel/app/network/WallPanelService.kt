@@ -142,7 +142,10 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
     @Inject
     lateinit var screenUtils: ScreenUtils
 
-    private val mJpegSockets = ArrayList<AsyncHttpServerResponse>()
+    private val mJpegSockets = java.util.concurrent.CopyOnWriteArrayList<AsyncHttpServerResponse>()
+    @Volatile
+    private var latestJpegFrame: ByteArray? = null
+    private var jpegObserverAttached = false
     private var partialWakeLock: PowerManager.WakeLock? = null
     private var wifiLock: WifiManager.WifiLock? = null
     private var keyguardLock: KeyguardManager.KeyguardLock? = null
@@ -1131,23 +1134,14 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
                     registerRestRoutes(server)
                 }
                 if (configuration.httpMJPEGEnabled) {
-                    startMJPEG()
-                    server.addAction("GET", "/camera/stream") { _, response ->
-                        Timber.i("GET Arrived (/camera/stream)")
-                        startMJPEG(response)
-                    }
-                    Timber.i("Enabled MJPEG Endpoint")
+                    registerMjpegRoutes(server)
                 }
 
                 server.listen(AsyncServer.getDefault(), configuration.httpPort)
                 Timber.i("Started HTTP server on port ${configuration.httpPort}")
             } else {
                 if (configuration.httpMJPEGEnabled) {
-                    startMJPEG()
-                    httpServer?.addAction("GET", "/camera/stream") { _, response ->
-                        Timber.i("GET Arrived (/camera/stream)")
-                        startMJPEG(response)
-                    }
+                    httpServer?.let { registerMjpegRoutes(it) }
                 }
             }
         } catch (e: Exception) {
@@ -1338,49 +1332,84 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
         }
     }
 
+    private fun registerMjpegRoutes(server: AsyncHttpServer) {
+        startMJPEG()
+        server.removeAction("GET", "/camera/stream")
+        server.removeAction("GET", "/camera/snapshot")
+        server.addAction("GET", "/camera/stream") { _, response ->
+            Timber.i("GET Arrived (/camera/stream)")
+            startMJPEG(response)
+        }
+        server.addAction("GET", "/camera/snapshot") { _, response ->
+            Timber.i("GET Arrived (/camera/snapshot)")
+            addCorsHeaders(response)
+            val frame = latestJpegFrame
+            if (frame != null && frame.isNotEmpty()) {
+                response.headers.set("Cache-Control", "no-cache, no-store, must-revalidate")
+                response.code(200)
+                response.send("image/jpeg", frame)
+            } else {
+                response.code(503)
+                response.send("text/plain; charset=utf-8", "No camera frame available yet")
+            }
+        }
+        Timber.i("Enabled MJPEG (/camera/stream) and Snapshot (/camera/snapshot) endpoints")
+    }
+
+    private fun writeMjpegFrame(socket: AsyncHttpServerResponse, jpeg: ByteArray) {
+        socket.server.post {
+            if (!socket.isOpen) {
+                mJpegSockets.remove(socket)
+                return@post
+            }
+            try {
+                val bb = ByteBufferList()
+                bb.add(ByteBuffer.wrap("--jpgboundary\r\nContent-Type: image/jpeg\r\n".toByteArray()))
+                bb.add(ByteBuffer.wrap(("Content-Length: " + jpeg.size + "\r\n\r\n").toByteArray()))
+                bb.add(ByteBuffer.wrap(jpeg))
+                bb.add(ByteBuffer.wrap("\r\n".toByteArray()))
+                socket.write(bb)
+            } catch (e: Exception) {
+                Timber.w(e, "Failed writing MJPEG frame, closing client")
+                mJpegSockets.remove(socket)
+                try {
+                    socket.end()
+                } catch (_: Exception) {
+                }
+            }
+        }
+    }
+
     private fun startMJPEG() {
         Timber.d("startMJPEG")
-        cameraReader?.let {
-            it.getJpeg().observe(this, Observer { jpeg ->
-                if (mJpegSockets.size > 0 && jpeg != null) {
-                    var i = 0
-                    while (i < mJpegSockets.size) {
-                        val s = mJpegSockets[i]
-                        val bb = ByteBufferList()
-                        if (s.isOpen) {
-                            bb.recycle()
-                            bb.add(ByteBuffer.wrap("--jpgboundary\r\nContent-Type: image/jpeg\r\n".toByteArray()))
-                            bb.add(ByteBuffer.wrap(("Content-Length: " + jpeg.size + "\r\n\r\n").toByteArray()))
-                            bb.add(ByteBuffer.wrap(jpeg))
-                            bb.add(ByteBuffer.wrap("\r\n".toByteArray()))
-                            s.write(bb)
-                        } else {
-                            mJpegSockets.removeAt(i)
-                            i--
-                            Timber.i("MJPEG Session Count is " + mJpegSockets.size)
+        Handler(Looper.getMainLooper()).post {
+            cameraReader?.let { reader ->
+                if (!jpegObserverAttached) {
+                    jpegObserverAttached = true
+                    reader.getJpeg().observe(this, Observer { jpeg ->
+                        if (jpeg != null && jpeg.isNotEmpty()) {
+                            latestJpegFrame = jpeg
+                            for (s in mJpegSockets) {
+                                if (s.isOpen) {
+                                    writeMjpegFrame(s, jpeg)
+                                } else {
+                                    mJpegSockets.remove(s)
+                                }
+                            }
                         }
-                        i++
-                    }
+                    })
                 }
-            })
+            }
         }
     }
 
     // Attempt to restart camera and any optional camera options such as motion and streaming
     private fun restartCamera() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && configuration.cameraPermissionsShown) {
-            configuration.cameraEnabled = true
-            configureCamera()
-            startHttp()
-            publishDiscovery()
-            publishApplicationState()
-        } else {
-            configuration.cameraEnabled = true
-            configureCamera()
-            startHttp()
-            publishDiscovery()
-            publishApplicationState()
-        }
+        configuration.cameraEnabled = true
+        configureCamera()
+        startHttp()
+        publishDiscovery()
+        publishApplicationState(force = true)
     }
 
     // Attempt to stop camera and any optional camera options such as motion and streaming
@@ -1393,31 +1422,62 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
         publishApplicationState(force = true)
     }
 
-    // TODO we stop entire camera not just streaming
     private fun stopMJPEG() {
         Timber.d("stopMJPEG Called")
+        for (s in mJpegSockets) {
+            try {
+                s.server.post {
+                    try {
+                        s.end()
+                    } catch (_: Exception) {
+                    }
+                }
+            } catch (_: Exception) {
+            }
+        }
         mJpegSockets.clear()
-        //cameraReader?.getJpeg()?.removeObservers(this)
+        latestJpegFrame = null
         httpServer?.removeAction("GET", "/camera/stream")
+        httpServer?.removeAction("GET", "/camera/snapshot")
     }
 
     private fun startMJPEG(response: AsyncHttpServerResponse) {
-        Timber.d("startmJpeg Called")
-        if (mJpegSockets.size < configuration.httpMJPEGMaxStreams) {
-            Timber.i("Starting new MJPEG stream")
-            response.headers.add("Cache-Control", "no-cache")
-            response.headers.add("Connection", "close")
-            response.headers.add("Pragma", "no-cache")
-            response.setContentType("multipart/x-mixed-replace; boundary=--jpgboundary")
-            response.code(200)
-            response.writeHead()
-            mJpegSockets.add(response)
-        } else {
-            Timber.i("MJPEG stream limit was reached, not starting")
-            response.send("Max streams exceeded")
-            response.end()
+        Timber.d("startMJPEG client request")
+        // Prune any closed/stale sockets BEFORE checking the limit
+        for (s in mJpegSockets) {
+            if (!s.isOpen) {
+                mJpegSockets.remove(s)
+            }
         }
-        Timber.i("MJPEG Session Count is " + mJpegSockets.size)
+        val maxStreams = configuration.httpMJPEGMaxStreams.coerceAtLeast(1)
+        // If at limit, evict the oldest stream so a reconnecting browser/HA is never stuck on "Max streams exceeded"
+        while (mJpegSockets.size >= maxStreams) {
+            val oldest = mJpegSockets.firstOrNull() ?: break
+            mJpegSockets.remove(oldest)
+            try {
+                oldest.end()
+            } catch (_: Exception) {
+            }
+        }
+
+        Timber.i("Starting new MJPEG stream (active=${mJpegSockets.size + 1}/$maxStreams)")
+        addCorsHeaders(response)
+        response.headers.set("Cache-Control", "no-cache, no-store, must-revalidate")
+        response.headers.set("Connection", "close")
+        response.headers.set("Pragma", "no-cache")
+        response.setContentType("multipart/x-mixed-replace; boundary=jpgboundary")
+        response.code(200)
+        response.writeHead()
+        response.setClosedCallback {
+            mJpegSockets.remove(response)
+            Timber.i("MJPEG client closed (remaining=${mJpegSockets.size})")
+        }
+        mJpegSockets.add(response)
+
+        // Immediately push the latest cached frame so browser/HA renders instantly
+        latestJpegFrame?.let { frame ->
+            writeMjpegFrame(response, frame)
+        }
     }
 
     private fun processCommand(commandJson: JSONObject): Boolean {
