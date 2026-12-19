@@ -1818,7 +1818,7 @@ function renderHealthDiagnostics(diag) {
     ['mqttConnected', 'diagMqtt', false],
     ['miuiLockScreen', 'diagMiuiLock', true],
     ['miuiBackgroundPopup', 'diagMiuiPopup', true],
-    ['miuiAutostart', 'diagMiuiAuto', true]
+    ['miuiAutostart', 'diagMiuiAuto', false]
   ].filter(([k]) => k in diag);
   box.innerHTML = items.map(([k, lblKey, critical]) => {
     const ok = !!diag[k];

@@ -432,12 +432,6 @@ class BrowserActivityNative : BaseBrowserActivity(), WebClientCallback {
                     Intent("wallpanel.internal.MIUI_EDITOR")
             )
         }
-        if (xyz.wallpanel.app.utils.MiuiPermissions.isAutostartMissing(this)) {
-            missing.add(
-                (if (isIt) "• Xiaomi: Avvio automatico (Autostart)" else "• Xiaomi: Autostart") to
-                    Intent("wallpanel.internal.MIUI_AUTOSTART")
-            )
-        }
 
         if (missing.isEmpty()) return
         specialPermPromptShown = true
