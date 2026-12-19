@@ -136,7 +136,7 @@ WALLPANEL_KEY_ALIAS=...
 WALLPANEL_KEY_PASSWORD=...
 ```
 
-Consulta [CHANGELOG.md](CHANGELOG.md) per la cronologia completa delle versioni.
+Consulta [CHANGELOG.md](CHANGELOG.md) per la cronologia completa delle versioni e [HOME_ASSISTANT_MQTT.md](HOME_ASSISTANT_MQTT.md) per il riferimento completo ai comandi MQTT ed esempi pronti di automazioni Home Assistant.
 
 ---
 
