@@ -777,7 +777,12 @@
     <section class="card">
       <h2>
         <span data-i18n="secSetTitle">Settings &amp; Additional Settings</span>
-        <button class="primary small" onclick="saveSettings()" data-i18n="btnSaveAll">Save all</button>
+        <span class="row">
+          <button class="small" onclick="exportBackup()" data-i18n="btnExportJson">&#8681; Export JSON</button>
+          <button class="small" onclick="document.getElementById('importBackupFile').click()" data-i18n="btnImportJson">&#8679; Import JSON</button>
+          <input type="file" id="importBackupFile" accept=".json,application/json" style="display:none" onchange="importBackup(this)">
+          <button class="primary small" onclick="saveSettings()" data-i18n="btnSaveAll">Save all</button>
+        </span>
       </h2>
 
       <div class="tabs">
@@ -1047,6 +1052,10 @@
 
       <div class="sub-title" data-i18n="subOta">OTA APK Update (silent when Device Owner is active)</div>
       <div class="row" style="margin-bottom:10px;">
+        <button id="btnCheckGithub" onclick="checkGithubUpdate()" data-i18n="btnCheckGithub">&#128269; Check GitHub Updates</button>
+        <span id="otaCheckResult" style="font-size:0.84rem; color:var(--muted);"></span>
+      </div>
+      <div class="row" style="margin-bottom:10px;">
         <input type="file" id="otaFileInput" accept=".apk" style="flex:1 1 260px; padding:7px; background:var(--bg); border:1px solid var(--border); border-radius:8px; color:var(--text);">
         <button class="primary" id="btnOtaUpload" onclick="uploadOtaApk()" data-i18n="btnOtaUpload">&#8679; Upload &amp; Install APK</button>
       </div>
@@ -1196,6 +1205,8 @@ const I18N = {
     chkNtfSpeak: 'Read aloud (TTS)',
     btnSendPopup: 'Send Pop-up',
     secSetTitle: 'Settings & Additional Settings',
+    btnExportJson: '⇩ Export JSON',
+    btnImportJson: '⇧ Import JSON',
     btnSaveAll: 'Save all',
     tabMqtt: 'MQTT & Home Assistant',
     tabHttp: 'HTTP & MJPEG',
@@ -1276,6 +1287,12 @@ const I18N = {
     confirmRestartApp: 'Restart the WallPanel app?',
     confirmReboot: 'Are you sure you want to REBOOT the tablet?',
     subOta: 'OTA APK Update (silent when Device Owner is active)',
+    btnCheckGithub: '🔍 Check GitHub Updates',
+    checkingGithub: 'Checking GitHub...',
+    upToDate: (v) => `Up to date (v${v})`,
+    updateFound: (v) => `New version available: v${v}`,
+    btnInstallUpdate: (v) => `⬇ Install v${v}`,
+    btnReleaseNotes: 'Release notes',
     btnOtaUpload: '⬆ Upload & Install APK',
     uploading: 'Uploading',
     phOtaUrl: 'Or direct URL to an .apk file (e.g. http://192.168.1.x:8000/WallPanel.apk)',
@@ -1307,6 +1324,10 @@ const I18N = {
     toastOtaFileReq: 'Select an .apk file first',
     toastOtaResp: 'Response received from tablet',
     toastOtaNetErr: 'Network error during APK upload',
+    toastBackupExported: 'Backup JSON exported',
+    toastBackupImported: 'Backup imported and applied',
+    toastBackupInvalid: 'Invalid backup JSON file',
+    toastGithubErr: 'Could not check GitHub updates',
     defaultNtfTitle: 'Washing Machine Done',
     defaultNtfId: 'washer',
     defaultNtfMsg: 'The laundry cycle has finished!',
@@ -1437,6 +1458,8 @@ const I18N = {
     chkNtfSpeak: 'Leggi con TTS',
     btnSendPopup: 'Invia Pop-up',
     secSetTitle: 'Impostazioni & Additional Settings',
+    btnExportJson: '⇩ Esporta JSON',
+    btnImportJson: '⇧ Importa JSON',
     btnSaveAll: 'Salva tutto',
     tabMqtt: 'MQTT & Home Assistant',
     tabHttp: 'HTTP & MJPEG',
@@ -1517,6 +1540,12 @@ const I18N = {
     confirmRestartApp: "Riavviare l'app WallPanel?",
     confirmReboot: 'Vuoi davvero RIAVVIARE completamente il tablet?',
     subOta: 'Aggiornamento APK OTA (silenzioso se Device Owner è attivo)',
+    btnCheckGithub: '🔍 Controlla aggiornamenti GitHub',
+    checkingGithub: 'Controllo su GitHub...',
+    upToDate: (v) => `Aggiornata all'ultima versione (v${v})`,
+    updateFound: (v) => `Nuova versione disponibile: v${v}`,
+    btnInstallUpdate: (v) => `⬇ Installa v${v}`,
+    btnReleaseNotes: 'Note di rilascio',
     btnOtaUpload: '⬆ Carica e Installa APK',
     uploading: 'Caricamento',
     phOtaUrl: 'Oppure URL diretto a un file .apk (es. http://192.168.1.x:8000/WallPanel.apk)',
@@ -1548,6 +1577,10 @@ const I18N = {
     toastOtaFileReq: 'Seleziona prima un file .apk',
     toastOtaResp: 'Risposta ricevuta dal tablet',
     toastOtaNetErr: "Errore di rete durante l'upload APK",
+    toastBackupExported: 'Backup JSON esportato',
+    toastBackupImported: 'Backup importato e applicato',
+    toastBackupInvalid: 'File JSON di backup non valido',
+    toastGithubErr: 'Impossibile controllare gli aggiornamenti su GitHub',
     defaultNtfTitle: 'Lavatrice terminata',
     defaultNtfId: 'lavatrice',
     defaultNtfMsg: 'Il ciclo è completato. Ricordati di stendere i panni!',
@@ -1845,6 +1878,107 @@ async function installOtaUrl() {
     setTimeout(loadState, 500);
   } catch (e) {
     showToast(t('toastOtaUrlErr'), true);
+  }
+}
+
+async function checkGithubUpdate() {
+  const btn = document.getElementById('btnCheckGithub');
+  const box = document.getElementById('otaCheckResult');
+  btn.disabled = true;
+  box.textContent = t('checkingGithub');
+  box.style.color = 'var(--muted)';
+  try {
+    const res = await fetch('/api/ota/check');
+    const data = await res.json();
+    if (!data.result) {
+      box.textContent = data.message || t('toastGithubErr');
+      box.style.color = 'var(--warn)';
+      return;
+    }
+    if (data.updateAvailable && data.apkUrl) {
+      box.style.color = 'var(--ok)';
+      box.innerHTML = `${escapeHtml(t('updateFound')(data.latestVersion))} ` +
+        `<button class="success small" onclick="installOtaFromCheck('${escapeHtml(data.apkUrl)}')">${escapeHtml(t('btnInstallUpdate')(data.latestVersion))}</button> ` +
+        (data.releaseUrl ? `<a href="${escapeHtml(data.releaseUrl)}" target="_blank" style="color:var(--accent); margin-left:6px;">${escapeHtml(t('btnReleaseNotes'))}</a>` : '');
+    } else {
+      box.style.color = 'var(--ok)';
+      box.textContent = t('upToDate')(data.latestVersion || data.currentVersion || '');
+    }
+  } catch (e) {
+    box.style.color = 'var(--danger)';
+    box.textContent = t('toastGithubErr');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function installOtaFromCheck(apkUrl) {
+  document.getElementById('otaUrlInput').value = apkUrl;
+  await installOtaUrl();
+}
+
+async function exportBackup() {
+  try {
+    const [stRes, dbRes] = await Promise.all([fetch('/api/settings'), fetch('/api/dashboards')]);
+    const settings = await stRes.json();
+    const dbData = await dbRes.json();
+    delete settings.availableCameras;
+    delete settings.availableSensors;
+    delete settings.dashboards;
+    const backup = {
+      exportedAt: new Date().toISOString(),
+      appVersion: currentState.appVersion || '',
+      settings,
+      dashboards: Array.isArray(dbData.dashboards) ? dbData.dashboards : []
+    };
+    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `wallpanel-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(a.href);
+    showToast(t('toastBackupExported'));
+  } catch (e) {
+    showToast(t('toastNetErr'), true);
+  }
+}
+
+async function importBackup(input) {
+  const file = input.files && input.files[0];
+  input.value = '';
+  if (!file) return;
+  try {
+    const text = await file.text();
+    const data = JSON.parse(text);
+    const settings = data.settings && typeof data.settings === 'object' ? data.settings : (data.mqttBroker !== undefined ? data : null);
+    if (!settings) {
+      return showToast(t('toastBackupInvalid'), true);
+    }
+    const res = await fetch('/api/settings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(settings)
+    });
+    const out = await res.json();
+    if (Array.isArray(data.dashboards)) {
+      await fetch('/api/dashboards', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dashboards: data.dashboards })
+      });
+      dashboards = data.dashboards;
+      renderPresets();
+    }
+    if (out.state) {
+      out.state.dashboards = dashboards;
+      renderState(out.state);
+    }
+    await loadSettings();
+    showToast(out.result ? t('toastBackupImported') : t('toastSettingsErr'), !out.result);
+  } catch (e) {
+    showToast(t('toastBackupInvalid'), true);
   }
 }
 

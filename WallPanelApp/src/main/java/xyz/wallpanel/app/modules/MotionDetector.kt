@@ -34,6 +34,9 @@ import timber.log.Timber
 class MotionDetector private constructor(private val minLuma: Int, private val motionLeniency: Int) : Detector<Motion>() {
 
     private var aggregateLumaMotionDetection: AggregateLumaMotionDetection? = null
+    @Volatile
+    var minIntervalMs: Long = 0L
+    private var lastDetectMs: Long = 0L
 
     init {
         aggregateLumaMotionDetection = AggregateLumaMotionDetection()
@@ -44,6 +47,14 @@ class MotionDetector private constructor(private val minLuma: Int, private val m
         if (frame == null) {
             throw IllegalArgumentException("No frame supplied.")
         } else {
+            val interval = minIntervalMs
+            if (interval > 0L) {
+                val now = android.os.SystemClock.elapsedRealtime()
+                if (now - lastDetectMs < interval) {
+                    return SparseArray()
+                }
+                lastDetectMs = now
+            }
             val byteBuffer = frame.grayscaleImageData
             val bytes = byteBuffer.array()
             val w = frame.metadata.width

@@ -1024,8 +1024,10 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
         val cameraEnabled = configuration.cameraEnabled
         if (cameraEnabled && cameraReader == null) {
             cameraReader = CameraReader(applicationContext)
+            cameraReader?.setScreenActive(isScreenOn)
             cameraReader?.startCamera(cameraDetectorCallback, configuration)
         } else if (cameraEnabled) {
+            cameraReader?.setScreenActive(isScreenOn)
             cameraReader?.startCamera(cameraDetectorCallback, configuration)
         }
     }
@@ -1298,6 +1300,64 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
             Timber.i("POST Arrived (/api/system/restart-app)")
             val (ok, msg) = deviceOwnerManager.restartApp()
             sendJson(response, JSONObject().put("result", ok).put("message", msg), if (ok) 200 else 500)
+        }
+
+        server.addAction("GET", "/api/ota/check") { _, response ->
+            Timber.i("GET Arrived (/api/ota/check)")
+            Thread {
+                val out = JSONObject()
+                val current = getAppVersionName()
+                out.put("currentVersion", current)
+                try {
+                    val url = java.net.URL("https://api.github.com/repos/Federico83-hassio/wallpanel-android/releases/latest")
+                    val conn = (url.openConnection() as java.net.HttpURLConnection).apply {
+                        connectTimeout = 6000
+                        readTimeout = 6000
+                        setRequestProperty("Accept", "application/vnd.github+json")
+                        setRequestProperty("User-Agent", "WallPanel-Android/$current")
+                    }
+                    val code = conn.responseCode
+                    if (code in 200..299) {
+                        val body = conn.inputStream.bufferedReader().use { it.readText() }
+                        val rel = JSONObject(body)
+                        val tag = rel.optString("tag_name", "").trim()
+                        val latest = tag.removePrefix("v").removePrefix("V")
+                        var apkUrl = ""
+                        var apkName = ""
+                        val assets = rel.optJSONArray("assets")
+                        if (assets != null) {
+                            for (i in 0 until assets.length()) {
+                                val asset = assets.optJSONObject(i) ?: continue
+                                val name = asset.optString("name", "")
+                                if (name.endsWith(".apk", ignoreCase = true)) {
+                                    apkName = name
+                                    apkUrl = asset.optString("browser_download_url", "")
+                                    break
+                                }
+                            }
+                        }
+                        out.put("result", true)
+                        out.put("latestVersion", latest)
+                        out.put("tagName", tag)
+                        out.put("releaseName", rel.optString("name", tag))
+                        out.put("releaseUrl", rel.optString("html_url", ""))
+                        out.put("apkName", apkName)
+                        out.put("apkUrl", apkUrl)
+                        out.put("updateAvailable", compareSemVer(latest, current) > 0)
+                        sendJson(response, out, 200)
+                    } else {
+                        out.put("result", false)
+                        out.put("message", "GitHub HTTP $code")
+                        sendJson(response, out, 502)
+                    }
+                    conn.disconnect()
+                } catch (e: Exception) {
+                    Timber.w(e, "Failed checking GitHub release")
+                    out.put("result", false)
+                    out.put("message", e.message ?: "Network error")
+                    sendJson(response, out, 502)
+                }
+            }.start()
         }
 
         server.addAction("POST", "/api/ota/url") { request, response ->
@@ -2461,10 +2521,28 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
         bm.sendBroadcast(intent)
     }
 
+    private fun compareSemVer(a: String, b: String): Int {
+        val partsA = a.substringBefore("-").split(".").map { it.toIntOrNull() ?: 0 }
+        val partsB = b.substringBefore("-").split(".").map { it.toIntOrNull() ?: 0 }
+        val maxLen = maxOf(partsA.size, partsB.size)
+        for (i in 0 until maxLen) {
+            val va = partsA.getOrElse(i) { 0 }
+            val vb = partsB.getOrElse(i) { 0 }
+            if (va != vb) return va.compareTo(vb)
+        }
+        return 0
+    }
+
     private val screenStateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             Timber.i("System screen state changed: ${intent.action}")
             wakeScreenHandler.post {
+                val active = when (intent.action) {
+                    Intent.ACTION_SCREEN_OFF -> false
+                    Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> true
+                    else -> isScreenOn
+                }
+                cameraReader?.setScreenActive(active)
                 publishApplicationState(force = true)
             }
         }

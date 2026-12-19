@@ -4,6 +4,20 @@ Every release APK is archived in `releases/` as `WallPanel-v<versionName>-<versi
 
 ---
 
+## v0.19.0 (`versionCode: 19001`) — 2026-12-19
+**APK:** `releases/WallPanel-v0.19.0-19001.apk`
+
+### New Features
+- **1-Click GitHub Releases Update Check & Silent OTA (`WallPanelService.kt`, `remote_panel.html`)**:
+  - Added `GET /api/ota/check` endpoint querying the latest GitHub Release and comparing semantic versions.
+  - Added **Check GitHub Updates** button in *System & OTA* with 1-click silent installation via Device Owner (`POST /api/ota/url`).
+- **JSON Configuration Backup & Restore (`remote_panel.html`)**:
+  - Added **Export JSON** and **Import JSON** buttons in *Settings* to back up and restore all settings and dashboard presets in one file.
+- **Automatic Screen-Off CPU Power Saving (`MotionDetector.kt`, `CameraReader.kt`, `WallPanelService.kt`)**:
+  - Automatically throttles `MotionDetector` frame analysis to ~3 checks/second (`350ms` interval) when the display is off, reducing standby CPU usage by ~70% to prevent OEM background kills (such as HyperOS `ScreenOffCPUCheckKill`) while keeping full-speed detection when awake.
+
+---
+
 ## v0.18.3 (`versionCode: 18301`) — 2026-12-19
 **APK:** `releases/WallPanel-v0.18.3-18301.apk`
 

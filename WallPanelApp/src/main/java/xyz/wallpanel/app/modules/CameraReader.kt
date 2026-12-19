@@ -69,6 +69,8 @@ constructor(private val context: Context) {
     private val snapshotPending = AtomicBoolean(true)
     @Volatile
     var mjpegStreamingActive: Boolean = false
+    @Volatile
+    private var screenActive: Boolean = true
     private val jpegExecutor = Executors.newSingleThreadExecutor()
     private var cameraOrientation: Int = 0
     private var cameraPreview: CameraSourcePreview? = null
@@ -77,6 +79,11 @@ constructor(private val context: Context) {
 
     fun requestSnapshot() {
         snapshotPending.set(true)
+    }
+
+    fun setScreenActive(active: Boolean) {
+        screenActive = active
+        motionDetector?.minIntervalMs = if (active) 0L else 350L
     }
 
     fun getJpeg(): LiveData<ByteArray> {
@@ -321,7 +328,9 @@ constructor(private val context: Context) {
         }
 
         if (configuration.cameraEnabled && configuration.cameraMotionEnabled) {
-            motionDetector = MotionDetector.Builder(configuration.cameraMotionMinLuma, configuration.cameraMotionLeniency).build()
+            motionDetector = MotionDetector.Builder(configuration.cameraMotionMinLuma, configuration.cameraMotionLeniency).build().apply {
+                minIntervalMs = if (screenActive) 0L else 350L
+            }
             motionDetectorProcessor = MultiProcessor.Builder<Motion> {
                 object : Tracker<Motion>() {
                     override fun onUpdate(p0: Detector.Detections<Motion>, motion: Motion) {
