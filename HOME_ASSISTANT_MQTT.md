@@ -331,17 +331,52 @@ Every time a pop-up is dismissed on the tablet, WallPanel publishes to `wallpane
 
 ---
 
-## 6. Tips for Reliability on Android 12–15 / HyperOS / MIUI
+## 6. Tablet Setup & Optimization Guide (Android 12–15 / HyperOS / MIUI)
 
-1. **Disable Battery Optimization for WallPanel:**
-   On Xiaomi HyperOS / MIUI (and Samsung OneUI), set **App Settings → Battery → No restrictions** and enable **Autostart**. Otherwise, OEM watchdogs (such as HyperOS `ScreenOffCPUCheckKill`) may kill WallPanel if camera detectors run continuously while the screen is off.
-2. **Optimize Camera FPS & Detectors:**
-   - Set **Camera FPS** to **`10`** (plenty for motion wake and MJPEG, while keeping CPU and heat low).
-   - If you only need **Motion** to wake the screen, keep **Face Detection** disabled to save significant background CPU.
-   - Start with **Motion Leniency** around **`15–20`** (lower = more sensitive, higher = less sensitive).
-3. **Keep `notify` IDs Consistent:**
-   Always reuse the same `id` (e.g. `"washer"`, `"doorbell"`, `"trash"`) so repeated alerts update the existing banner in place instead of stacking duplicates.
-4. **Silent Visual Mode at Night:**
-   Pass `"sound": "none"` in your `notify` payload (or set `volume` lower at night) when you want visual-only pop-ups without chimes.
-5. **Security:**
-   Use MQTT username/password (and TLS if needed) and keep HTTP port `2971` strictly inside your trusted LAN.
+For rock-solid 24/7 kiosk operation (no background kills, reliable wake-on-motion, working brightness/TTS), configure the tablet as follows:
+
+### 6.1 Android / OEM System Settings (Crucial on Xiaomi HyperOS / MIUI)
+1. **Battery & Background Execution:**
+   - Go to **Settings → Apps → Manage apps → WallPanel → Battery saver** and select **No restrictions**.
+   - Enable **Autostart**.
+   - *Why:* OEM watchdogs (such as HyperOS `ScreenOffCPUCheckKill`) automatically kill foreground apps if background CPU exceeds ~6% while the screen is off.
+2. **Required App Permissions:**
+   - **Camera:** Allow (for motion/face wake and MJPEG stream).
+   - **Notifications:** Allow (`POST_NOTIFICATIONS` on Android 13+).
+   - **Display over other apps (`SYSTEM_ALERT_WINDOW`):** Allow — required on Android 10+ so WallPanel can bring the dashboard back to the foreground and wake the display from standby.
+   - **Modify system settings (`WRITE_SETTINGS`):** Allow — required for WallPanel to adjust system screen brightness.
+3. **Do Not Disturb & Lock Screen:**
+   - Keep **Do Not Disturb** turned **off** if you want TTS speech or notification chimes to play.
+   - Set **Screen lock** to **Swipe / None** (so wake-on-motion opens directly into your dashboard without asking for a PIN) and set Android's **Sleep / Screen timeout** to `1–2 minutes`.
+4. **Keep WebView & TTS Updated:**
+   - Ensure **Android System WebView** and **Google Speech Recognition & Synthesis** (or eSpeak NG) are updated from the Play Store so modern Home Assistant cards and TTS work smoothly.
+
+### 6.2 Recommended WallPanel Settings (`http://<tablet-ip>:2971` → Settings)
+- **Camera FPS:** **`10`** — ideal balance between responsive motion wake / smooth MJPEG and low CPU/heat.
+- **Motion Detection:**
+  - `cameraMotionWake`: **ON**
+  - **Sensitivity / Leniency:** **`10–20`** *(lower = more sensitive; values like `50` often miss normal hand/body movement)*.
+  - **Min Luma:** **`100`** (adjust higher if room noise triggers false wakes in the dark).
+- **Face Detection:** Keep **OFF** if Motion wake is sufficient — running continuous neural face detection in standby consumes significant CPU.
+- **Browser / General:**
+  - **Start automatically on boot:** **ON**
+  - **WebView hardware acceleration:** **ON**
+  - **Ignore SSL errors:** **ON** if using local/self-signed HTTPS certificates.
+- **Notifications & MQTT:**
+  - Reuse consistent `id` values (e.g. `"washer"`, `"doorbell"`, `"trash"`) so repeated alerts update in place instead of stacking duplicates.
+  - Use `"sound": "none"` (or lower `volume` at night) for silent visual-only pop-ups.
+  - Use MQTT username/password (and TLS if needed) and keep HTTP port `2971` strictly inside your trusted LAN.
+
+### 6.3 Quick ADB Check & Permission Fix (Optional)
+If you ever want to verify or force-grant all permissions and battery whitelist via ADB:
+
+```bash
+# Grant overlay + system brightness permissions and battery whitelist
+adb shell appops set xyz.wallpanel.app SYSTEM_ALERT_WINDOW allow
+adb shell appops set xyz.wallpanel.app WRITE_SETTINGS allow
+adb shell dumpsys deviceidle whitelist +xyz.wallpanel.app
+
+# Verify Do Not Disturb is off (0 = off) and check permissions
+adb shell settings get global zen_mode
+adb shell appops get xyz.wallpanel.app | grep -E "CAMERA|WAKE_LOCK|SYSTEM_ALERT_WINDOW|WRITE_SETTINGS|RUN_ANY_IN_BACKGROUND"
+```
