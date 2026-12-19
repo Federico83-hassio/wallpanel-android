@@ -19,6 +19,7 @@
 
     <!-- Optional overlay permission to help auto-launch on boot on HyperOS/Android 10+ -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <!-- Camera & audio permissions (motion/face/QR & WebView media) -->
     <uses-permission android:name="android.permission.CAMERA" />

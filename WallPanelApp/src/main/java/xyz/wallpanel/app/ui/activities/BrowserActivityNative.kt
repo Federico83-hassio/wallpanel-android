@@ -96,6 +96,7 @@ class BrowserActivityNative : BaseBrowserActivity(), WebClientCallback {
         super.onCreate(savedInstanceState)
 
         requestNotificationPermissionIfNeeded()
+        reconnectionHandler.postDelayed({ checkGuidedSpecialPermissions() }, 1200L)
 
         binding = ActivityBrowserBinding.inflate(layoutInflater)
         try {
@@ -382,6 +383,65 @@ class BrowserActivityNative : BaseBrowserActivity(), WebClientCallback {
                 )
             }
         }
+    }
+
+    private var specialPermPromptShown = false
+
+    private fun checkGuidedSpecialPermissions() {
+        if (specialPermPromptShown || isFinishing || isDestroyed) return
+        val prefs = getSharedPreferences("wallpanel_setup", android.content.Context.MODE_PRIVATE)
+        if (prefs.getBoolean("skip_special_perm_prompt", false)) return
+
+        val missing = mutableListOf<Pair<String, Intent>>()
+        val isIt = Locale.getDefault().language.equals("it", ignoreCase = true)
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !android.provider.Settings.canDrawOverlays(this)) {
+            missing.add(
+                (if (isIt) "• Mostra sopra altre app (risveglio schermo e pop-up)" else "• Display over other apps (screen wake & pop-ups)") to
+                    Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:$packageName"))
+            )
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !android.provider.Settings.System.canWrite(this)) {
+            missing.add(
+                (if (isIt) "• Modifica impostazioni di sistema (luminosità)" else "• Modify system settings (screen brightness)") to
+                    Intent(android.provider.Settings.ACTION_MANAGE_WRITE_SETTINGS, android.net.Uri.parse("package:$packageName"))
+            )
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            val pm = getSystemService(android.content.Context.POWER_SERVICE) as? android.os.PowerManager
+            if (pm != null && !pm.isIgnoringBatteryOptimizations(packageName)) {
+                missing.add(
+                    (if (isIt) "• Esenzione risparmio batteria (evita chiusure in standby)" else "• Ignore battery optimization (prevents standby kills)") to
+                        Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, android.net.Uri.parse("package:$packageName"))
+                )
+            }
+        }
+
+        if (missing.isEmpty()) return
+        specialPermPromptShown = true
+
+        val title = if (isIt) "Configurazione rapida tablet" else "Quick Tablet Setup"
+        val body = (if (isIt) {
+            "Per far funzionare al meglio risveglio schermo, luminosità e stabilità 24/7 mancano questi permessi:\n\n"
+        } else {
+            "To ensure reliable screen wake, brightness control, and 24/7 stability, enable these permissions:\n\n"
+        }) + missing.joinToString("\n") { it.first }
+
+        AlertDialog.Builder(this)
+            .setTitle(title)
+            .setMessage(body)
+            .setPositiveButton(if (isIt) "Abilita ora" else "Enable now") { _, _ ->
+                try {
+                    startActivity(missing.first().second)
+                } catch (e: Exception) {
+                    Timber.w(e, "Failed launching special permission intent")
+                }
+            }
+            .setNeutralButton(if (isIt) "Non chiedere più" else "Don't ask again") { _, _ ->
+                prefs.edit().putBoolean("skip_special_perm_prompt", true).apply()
+            }
+            .setNegativeButton(if (isIt) "Dopo" else "Later", null)
+            .show()
     }
 
     @RequiresApi(Build.VERSION_CODES.LOLLIPOP)

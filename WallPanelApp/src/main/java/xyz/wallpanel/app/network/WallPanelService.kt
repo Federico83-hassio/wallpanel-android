@@ -177,6 +177,8 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
     private var wakeActive = false
     @Volatile
     private var lastWakeAttemptMs: Long = 0L
+    @Volatile
+    private var cameraNeedsRecovery: Boolean = false
     private var systemScreenReceiverRegistered = false
     private var activeNotificationsJson: JSONArray = JSONArray()
     private lateinit var deviceOwnerManager: DeviceOwnerManager
@@ -202,6 +204,7 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
         AndroidInjection.inject(this)
 
         deviceOwnerManager = DeviceOwnerManager(applicationContext)
+        deviceOwnerManager.ensureDeviceOwnerPermissions()
 
         startForeground()
 
@@ -432,11 +435,54 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
                 state.put("deviceOwner", if (::deviceOwnerManager.isInitialized) deviceOwnerManager.isDeviceOwner() else false)
                 state.put("deviceAdmin", if (::deviceOwnerManager.isInitialized) deviceOwnerManager.isDeviceAdmin() else false)
                 state.put("otaStatus", DeviceOwnerManager.lastOtaStatus)
+                state.put("diagnostics", buildDiagnosticsJson())
             } catch (e: JSONException) {
                 e.printStackTrace()
             }
             return state
         }
+
+    private fun buildDiagnosticsJson(): JSONObject {
+        val diag = JSONObject()
+        try {
+            val overlay = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                android.provider.Settings.canDrawOverlays(applicationContext)
+            } else true
+            val writeSettings = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                android.provider.Settings.System.canWrite(applicationContext)
+            } else true
+            val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
+            val batteryUnrestricted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && pm != null) {
+                pm.isIgnoringBatteryOptimizations(packageName)
+            } else true
+            val cameraPerm = ContextCompat.checkSelfPermission(
+                applicationContext,
+                android.Manifest.permission.CAMERA
+            ) == PackageManager.PERMISSION_GRANTED
+            val notifPerm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                ContextCompat.checkSelfPermission(
+                    applicationContext,
+                    android.Manifest.permission.POST_NOTIFICATIONS
+                ) == PackageManager.PERMISSION_GRANTED
+            } else true
+            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager
+            val dndOff = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && nm != null) {
+                nm.currentInterruptionFilter == android.app.NotificationManager.INTERRUPTION_FILTER_ALL
+            } else true
+
+            diag.put("overlayPermission", overlay)
+            diag.put("writeSettings", writeSettings)
+            diag.put("batteryUnrestricted", batteryUnrestricted)
+            diag.put("cameraPermission", cameraPerm)
+            diag.put("notificationPermission", notifPerm)
+            diag.put("dndOff", dndOff)
+            diag.put("deviceOwner", if (::deviceOwnerManager.isInitialized) deviceOwnerManager.isDeviceOwner() else false)
+            diag.put("ttsReady", textToSpeechModule?.isInitialized == true)
+            diag.put("mqttConnected", mqttConnected)
+        } catch (_: Exception) {
+        }
+        return diag
+    }
 
     private fun getAvailableSensorsJson(): JSONArray {
         val arr = JSONArray()
@@ -2543,6 +2589,11 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
                     else -> isScreenOn
                 }
                 cameraReader?.setScreenActive(active)
+                if (active && cameraNeedsRecovery && configuration.cameraEnabled) {
+                    cameraNeedsRecovery = false
+                    Timber.i("Recovering camera after screen-on")
+                    configureCamera()
+                }
                 publishApplicationState(force = true)
             }
         }
@@ -2596,6 +2647,7 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
         }
 
         override fun onCameraError() {
+            cameraNeedsRecovery = true
             sendToastMessage(getString(R.string.toast_camera_source_error))
         }
 

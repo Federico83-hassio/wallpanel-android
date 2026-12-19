@@ -1050,6 +1050,12 @@
         <button class="danger" onclick="systemAction('/api/system/reboot', t('confirmReboot'))" data-i18n="btnRebootTablet">&#9211; Reboot Tablet (Device Owner)</button>
       </div>
 
+      <div class="sub-title" style="display:flex; justify-content:space-between; align-items:center;">
+        <span data-i18n="subHealth">Tablet Health &amp; Permissions Check</span>
+        <button class="small" onclick="loadState()" data-i18n="btnRecheck">Re-check</button>
+      </div>
+      <div id="healthGrid" class="sensor-chips" style="margin-bottom:14px;"></div>
+
       <div class="sub-title" data-i18n="subOta">OTA APK Update (silent when Device Owner is active)</div>
       <div class="row" style="margin-bottom:10px;">
         <button id="btnCheckGithub" onclick="checkGithubUpdate()" data-i18n="btnCheckGithub">&#128269; Check GitHub Updates</button>
@@ -1287,6 +1293,17 @@ const I18N = {
     confirmRestartApp: 'Restart the WallPanel app?',
     confirmReboot: 'Are you sure you want to REBOOT the tablet?',
     subOta: 'OTA APK Update (silent when Device Owner is active)',
+    subHealth: 'Tablet Health & Permissions Check',
+    btnRecheck: 'Re-check',
+    diagOverlay: 'Display over apps',
+    diagWrite: 'System brightness',
+    diagBattery: 'Battery unrestricted',
+    diagCamPerm: 'Camera permission',
+    diagNotifPerm: 'Notifications permission',
+    diagDnd: 'Do Not Disturb OFF',
+    diagDo: 'Device Owner',
+    diagTts: 'TTS Engine',
+    diagMqtt: 'MQTT',
     btnCheckGithub: '🔍 Check GitHub Updates',
     checkingGithub: 'Checking GitHub...',
     upToDate: (v) => `Up to date (v${v})`,
@@ -1540,6 +1557,17 @@ const I18N = {
     confirmRestartApp: "Riavviare l'app WallPanel?",
     confirmReboot: 'Vuoi davvero RIAVVIARE completamente il tablet?',
     subOta: 'Aggiornamento APK OTA (silenzioso se Device Owner è attivo)',
+    subHealth: 'Verifica Stato & Permessi Tablet',
+    btnRecheck: 'Ricontrolla',
+    diagOverlay: 'Mostra sopra altre app',
+    diagWrite: 'Luminosità di sistema',
+    diagBattery: 'Batteria senza restrizioni',
+    diagCamPerm: 'Permesso Fotocamera',
+    diagNotifPerm: 'Permesso Notifiche',
+    diagDnd: 'Non Disturbare OFF',
+    diagDo: 'Device Owner',
+    diagTts: 'Sintesi Vocale (TTS)',
+    diagMqtt: 'MQTT',
     btnCheckGithub: '🔍 Controlla aggiornamenti GitHub',
     checkingGithub: 'Controllo su GitHub...',
     upToDate: (v) => `Aggiornata all'ultima versione (v${v})`,
@@ -1751,6 +1779,8 @@ function renderState(s) {
     lblOta.textContent = 'OTA: ' + s.otaStatus;
   }
 
+  renderHealthDiagnostics(s.diagnostics);
+
   if (Array.isArray(s.dashboards)) {
     dashboards = s.dashboards;
     renderPresets();
@@ -1761,6 +1791,31 @@ function renderState(s) {
   } else if (typeof s.activeNotifications === 'number') {
     updateNotifCounters(s.activeNotifications);
   }
+}
+
+function renderHealthDiagnostics(diag) {
+  const box = document.getElementById('healthGrid');
+  if (!box) return;
+  if (!diag || typeof diag !== 'object') {
+    box.innerHTML = '';
+    return;
+  }
+  const items = [
+    ['overlayPermission', 'diagOverlay', true],
+    ['writeSettings', 'diagWrite', true],
+    ['batteryUnrestricted', 'diagBattery', true],
+    ['cameraPermission', 'diagCamPerm', true],
+    ['notificationPermission', 'diagNotifPerm', true],
+    ['dndOff', 'diagDnd', true],
+    ['deviceOwner', 'diagDo', false],
+    ['ttsReady', 'diagTts', false],
+    ['mqttConnected', 'diagMqtt', false]
+  ];
+  box.innerHTML = items.map(([k, lblKey, critical]) => {
+    const ok = !!diag[k];
+    const dotCls = ok ? 'ok' : (critical ? 'danger' : 'warn');
+    return `<span class="badge"><span class="dot ${dotCls}"></span>${escapeHtml(t(lblKey))}: <strong>${ok ? 'OK' : 'OFF'}</strong></span>`;
+  }).join('');
 }
 
 function updateNotifCounters(count) {

@@ -42,6 +42,26 @@ class DeviceOwnerManager(private val context: Context) {
         }
     }
 
+    fun ensureDeviceOwnerPermissions() {
+        if (!isDeviceOwner()) return
+        val perms = mutableListOf(android.Manifest.permission.CAMERA)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            perms.add(android.Manifest.permission.POST_NOTIFICATIONS)
+        }
+        perms.forEach { perm ->
+            try {
+                dpm.setPermissionGrantState(
+                    adminComponent,
+                    appContext.packageName,
+                    perm,
+                    DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED
+                )
+            } catch (e: Exception) {
+                Timber.w(e, "Could not auto-grant $perm as Device Owner")
+            }
+        }
+    }
+
     fun rebootDevice(): Pair<Boolean, String> {
         if (!isDeviceOwner()) {
             return false to "Modalità Device Owner non attiva sul tablet"

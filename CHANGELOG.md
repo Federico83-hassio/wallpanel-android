@@ -4,6 +4,18 @@ Every release APK is archived in `releases/` as `WallPanel-v<versionName>-<versi
 
 ---
 
+## v0.19.1 (`versionCode: 19101`) — 2026-12-19
+**APK:** `releases/WallPanel-v0.19.1-19101.apk`
+
+### Improvements
+- **Zero-Hassle Guided Permissions & Live Health Checklist (`BrowserActivityNative.kt`, `WallPanelService.kt`, `DeviceOwnerManager.kt`, `remote_panel.html`)**:
+  - Added `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` and a 1-tap guided setup prompt on first launch when *Display over other apps*, *Modify system settings*, or *Battery optimization exemption* is missing.
+  - Device Owner now auto-grants `CAMERA` and `POST_NOTIFICATIONS` on startup and wakes the screen on OTA completion (`OtaUpdateReceiver.kt`) so foreground camera access stays active after updates.
+  - Added live `diagnostics` object to `GET /api/state` and a **Tablet Health & Permissions Check** dashboard in *System & OTA* (`remote_panel.html`) showing all 9 critical permissions and service states at a glance.
+  - Added automatic camera recovery on `ACTION_SCREEN_ON` after `onCameraError()`.
+
+---
+
 ## v0.19.0 (`versionCode: 19001`) — 2026-12-19
 **APK:** `releases/WallPanel-v0.19.0-19001.apk`
 

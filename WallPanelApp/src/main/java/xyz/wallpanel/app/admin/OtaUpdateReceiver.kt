@@ -36,6 +36,17 @@ class OtaUpdateReceiver : BroadcastReceiver() {
             PackageInstaller.STATUS_SUCCESS -> {
                 Timber.i("OTA installation succeeded!")
                 DeviceOwnerManager.lastOtaStatus = "success"
+                try {
+                    val pm = context.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
+                    @Suppress("DEPRECATION")
+                    val wl = pm?.newWakeLock(
+                        android.os.PowerManager.SCREEN_BRIGHT_WAKE_LOCK or android.os.PowerManager.ACQUIRE_CAUSES_WAKEUP,
+                        "wallPanel:otaWake"
+                    )
+                    wl?.acquire(10_000L)
+                } catch (e: Exception) {
+                    Timber.w(e, "Failed to wake screen on OTA success")
+                }
             }
             else -> {
                 Timber.e("OTA installation failed (status=$status): $message")
