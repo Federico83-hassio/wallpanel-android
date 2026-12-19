@@ -425,11 +425,17 @@ class BrowserActivityNative : BaseBrowserActivity(), WebClientCallback {
             }
         }
 
-        val missingMiui = xyz.wallpanel.app.utils.MiuiPermissions.missingOps(this, isIt)
-        if (missingMiui.isNotEmpty()) {
+        val missingMiuiOther = xyz.wallpanel.app.utils.MiuiPermissions.missingOtherPermOps(this, isIt)
+        if (missingMiuiOther.isNotEmpty()) {
             missing.add(
-                ((if (isIt) "• Permessi Xiaomi: " else "• Xiaomi permissions: ") + missingMiui.joinToString(", ")) to
+                ((if (isIt) "• Altre autorizzazioni Xiaomi: " else "• Xiaomi Other permissions: ") + missingMiuiOther.joinToString(", ")) to
                     Intent("wallpanel.internal.MIUI_EDITOR")
+            )
+        }
+        if (xyz.wallpanel.app.utils.MiuiPermissions.isAutostartMissing(this)) {
+            missing.add(
+                (if (isIt) "• Xiaomi: Avvio automatico (Autostart)" else "• Xiaomi: Autostart") to
+                    Intent("wallpanel.internal.MIUI_AUTOSTART")
             )
         }
 
@@ -449,10 +455,10 @@ class BrowserActivityNative : BaseBrowserActivity(), WebClientCallback {
             .setPositiveButton(if (isIt) "Abilita ora" else "Enable now") { _, _ ->
                 try {
                     val first = missing.first().second
-                    if (first.action == "wallpanel.internal.MIUI_EDITOR") {
-                        xyz.wallpanel.app.utils.MiuiPermissions.launchPermissionEditor(this)
-                    } else {
-                        startActivity(first)
+                    when (first.action) {
+                        "wallpanel.internal.MIUI_EDITOR" -> xyz.wallpanel.app.utils.MiuiPermissions.launchPermissionEditor(this)
+                        "wallpanel.internal.MIUI_AUTOSTART" -> xyz.wallpanel.app.utils.MiuiPermissions.launchAutostartSettings(this)
+                        else -> startActivity(first)
                     }
                 } catch (e: Exception) {
                     Timber.w(e, "Failed launching special permission intent")

@@ -45,8 +45,8 @@ object MiuiPermissions {
         }
     }
 
-    /** Names of the missing MIUI permissions (empty if not MIUI or all granted/unknown). */
-    fun missingOps(context: Context, isItalian: Boolean): List<String> {
+    /** Names of missing MIUI "Other permissions" (lock screen & background popup). */
+    fun missingOtherPermOps(context: Context, isItalian: Boolean): List<String> {
         if (!isMiui()) return emptyList()
         val out = mutableListOf<String>()
         if (isOpAllowed(context, OP_SHOW_WHEN_LOCKED) == false) {
@@ -55,10 +55,38 @@ object MiuiPermissions {
         if (isOpAllowed(context, OP_BACKGROUND_POPUP) == false) {
             out.add(if (isItalian) "Mostra finestre popup in background" else "Display pop-up windows while running in background")
         }
-        if (isOpAllowed(context, OP_AUTOSTART) == false) {
-            out.add(if (isItalian) "Avvio automatico" else "Autostart")
-        }
         return out
+    }
+
+    /** True if Xiaomi Autostart op is explicitly denied and the device exposes an Autostart settings screen. */
+    fun isAutostartMissing(context: Context): Boolean {
+        if (!isMiui()) return false
+        return isOpAllowed(context, OP_AUTOSTART) == false && hasAutostartScreen(context)
+    }
+
+    private fun autostartIntent(): Intent {
+        return Intent("miui.intent.action.OP_AUTO_START").apply {
+            setClassName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity")
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+    }
+
+    private fun hasAutostartScreen(context: Context): Boolean {
+        return try {
+            autostartIntent().resolveActivity(context.packageManager) != null
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /** Opens Xiaomi's Autostart management screen, falling back to app details. */
+    fun launchAutostartSettings(context: Context) {
+        try {
+            context.startActivity(autostartIntent())
+        } catch (e: Exception) {
+            Timber.w(e, "MIUI autostart screen not available, opening app details")
+            openAppDetails(context)
+        }
     }
 
     /** Opens the Xiaomi "Other permissions" editor for this app, falling back to the standard app details page. */
@@ -72,14 +100,18 @@ object MiuiPermissions {
             context.startActivity(editor)
         } catch (e: Exception) {
             Timber.w(e, "MIUI permission editor not available, opening app details")
-            try {
-                context.startActivity(
-                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                )
-            } catch (e2: Exception) {
-                Timber.e(e2, "Cannot open app details settings")
-            }
+            openAppDetails(context)
+        }
+    }
+
+    private fun openAppDetails(context: Context) {
+        try {
+            context.startActivity(
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        } catch (e2: Exception) {
+            Timber.e(e2, "Cannot open app details settings")
         }
     }
 }

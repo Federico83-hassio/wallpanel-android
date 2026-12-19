@@ -24,7 +24,7 @@ plugins {
 def versionMajor = 0
 def versionMinor = 19
 def versionPatch = 2
-def versionBuild = 1
+def versionBuild = 2
 def versionSuffix = "-beta"
 
 android {
