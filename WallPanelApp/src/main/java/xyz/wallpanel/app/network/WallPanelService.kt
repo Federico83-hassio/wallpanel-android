@@ -175,6 +175,8 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
     private var mqttInitConnection = AtomicBoolean(true)
     private var screensaverActive = false
     private var wakeActive = false
+    @Volatile
+    private var lastWakeAttemptMs: Long = 0L
     private var systemScreenReceiverRegistered = false
     private var activeNotificationsJson: JSONArray = JSONArray()
     private lateinit var deviceOwnerManager: DeviceOwnerManager
@@ -1345,6 +1347,7 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
         server.addAction("GET", "/camera/snapshot") { _, response ->
             Timber.i("GET Arrived (/camera/snapshot)")
             addCorsHeaders(response)
+            cameraReader?.requestSnapshot()
             val frame = latestJpegFrame
             if (frame != null && frame.isNotEmpty()) {
                 response.headers.set("Cache-Control", "no-cache, no-store, must-revalidate")
@@ -1438,6 +1441,7 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
             }
         }
         mJpegSockets.clear()
+        cameraReader?.mjpegStreamingActive = false
         latestJpegFrame = null
         httpServer?.removeAction("GET", "/camera/stream")
         httpServer?.removeAction("GET", "/camera/snapshot")
@@ -1472,8 +1476,12 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
         response.writeHead()
         response.setClosedCallback {
             mJpegSockets.remove(response)
+            if (mJpegSockets.isEmpty()) {
+                cameraReader?.mjpegStreamingActive = false
+            }
             Timber.i("MJPEG client closed (remaining=${mJpegSockets.size})")
         }
+        cameraReader?.mjpegStreamingActive = true
         mJpegSockets.add(response)
 
         // Immediately push the latest cached frame so browser/HA renders instantly
@@ -1823,7 +1831,10 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
         }
         // On Android 10+/HyperOS, bringing the Activity (with setTurnScreenOn/setShowWhenLocked)
         // to the front guarantees physical display wake even when OEM power management ignores wake locks.
-        if (!isScreenOn) {
+        // Debounce to prevent repeated startActivity calls from 25fps motion/face callbacks causing FocusEvent ANRs.
+        val now = System.currentTimeMillis()
+        if (!isScreenOn && (now - lastWakeAttemptMs) > 2000L) {
+            lastWakeAttemptMs = now
             try {
                 val wakeIntent = Intent(
                     applicationContext,
@@ -2453,7 +2464,9 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
     private val screenStateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             Timber.i("System screen state changed: ${intent.action}")
-            publishApplicationState(force = true)
+            wakeScreenHandler.post {
+                publishApplicationState(force = true)
+            }
         }
     }
 

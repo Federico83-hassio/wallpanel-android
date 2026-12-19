@@ -4,6 +4,17 @@ Every release APK is archived in `releases/` as `WallPanel-v<versionName>-<versi
 
 ---
 
+## v0.18.3 (`versionCode: 18301`) — 2026-12-19
+**APK:** `releases/WallPanel-v0.18.3-18301.apk`
+
+### Fix
+- **Eliminated ANR Freezes Under Continuous Camera / Screen Events (`CameraReader.kt`, `WallPanelService.kt`)**:
+  - **On-demand MJPEG encoding:** `StreamingDetector` now encodes NV21 frames to JPEG/Bitmap only when at least one `/camera/stream` client is connected (or when `/camera/snapshot` requests a frame), eliminating continuous background JPEG/Bitmap CPU load when idle.
+  - **Debounced `turnScreenOnNow`:** Added a 2-second cooldown on `startActivity` wake triggers so high-FPS motion/face callbacks cannot flood the Activity manager and cause `FocusEvent` ANRs.
+  - **Non-blocking `screenStateReceiver`:** Deferred `publishApplicationState(force = true)` via `wakeScreenHandler.post` so `SCREEN_ON`/`SCREEN_OFF` broadcasts return immediately without risking broadcast ANRs.
+
+---
+
 ## v0.18.2 (`versionCode: 18201`) — 2026-12-19
 **APK:** `releases/WallPanel-v0.18.2-18201.apk`
 

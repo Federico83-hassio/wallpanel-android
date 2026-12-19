@@ -66,11 +66,18 @@ constructor(private val context: Context) {
     private var streamDetectorProcessor: MultiProcessor<Stream>? = null
     private val byteArray = MutableLiveData<ByteArray>()
     private val frameBusy = AtomicBoolean(false)
+    private val snapshotPending = AtomicBoolean(true)
+    @Volatile
+    var mjpegStreamingActive: Boolean = false
     private val jpegExecutor = Executors.newSingleThreadExecutor()
     private var cameraOrientation: Int = 0
     private var cameraPreview: CameraSourcePreview? = null
     private val bitmapCompleteHandler = Handler(Looper.getMainLooper())
     private val frameReadyRunnable = Runnable { frameBusy.set(false) }
+
+    fun requestSnapshot() {
+        snapshotPending.set(true)
+    }
 
     fun getJpeg(): LiveData<ByteArray> {
         return byteArray
@@ -275,6 +282,7 @@ constructor(private val context: Context) {
                 object : Tracker<Stream>() {
                     override fun onUpdate(p0: Detector.Detections<Stream>, stream: Stream) {
                         super.onUpdate(p0, stream)
+                        if (!mjpegStreamingActive && !snapshotPending.get()) return
                         val rawBytes = stream.byteArray ?: return
                         val w = stream.width ?: return
                         val h = stream.height ?: return
@@ -287,6 +295,7 @@ constructor(private val context: Context) {
                                 try {
                                     val jpeg = encodeNv21ToJpeg(nv21Copy, w, h, orientation, userRotate)
                                     if (jpeg != null) {
+                                        snapshotPending.set(false)
                                         setJpeg(jpeg)
                                     }
                                 } catch (e: Exception) {
