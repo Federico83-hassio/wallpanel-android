@@ -215,46 +215,54 @@ abstract class BaseBrowserActivity : DaggerAppCompatActivity() {
 
         onUserInteraction()
 
+        val filter = IntentFilter().apply {
+            addAction(BROADCAST_ACTION_LOAD_URL)
+            addAction(BROADCAST_ACTION_JS_EXEC)
+            addAction(BROADCAST_ACTION_CLEAR_BROWSER_CACHE)
+            addAction(BROADCAST_ACTION_RELOAD_PAGE)
+            addAction(BROADCAST_ACTION_OPEN_SETTINGS)
+            addAction(BROADCAST_SCREEN_BRIGHTNESS_CHANGE)
+            addAction(BROADCAST_CLEAR_ALERT_MESSAGE)
+            addAction(BROADCAST_ALERT_MESSAGE)
+            addAction(BROADCAST_TOAST_MESSAGE)
+            addAction(BROADCAST_SCREEN_WAKE)
+            addAction(BROADCAST_SCREEN_WAKE_ON)
+            addAction(BROADCAST_SCREEN_WAKE_OFF)
+            addAction(BROADCAST_ACTION_SCREENSAVER_ON)
+            addAction(BROADCAST_ACTION_SCREENSAVER_OFF)
+            addAction(BROADCAST_ACTION_FULLSCREEN)
+            addAction(BROADCAST_ACTION_DARK_THEME)
+            addAction(BROADCAST_ACTION_PREVENT_SLEEP)
+            addAction(BROADCAST_ACTION_ZOOM)
+            addAction(BROADCAST_ACTION_GO_BACK)
+            addAction(BROADCAST_ACTION_GO_FORWARD)
+            addAction(BROADCAST_ACTION_BRIGHTNESS_WINDOW)
+            addAction(BROADCAST_ACTION_NOTIFY)
+            addAction(BROADCAST_ACTION_CLEAR_NOTIFY)
+            addAction(BROADCAST_ACTION_REFRESH_UI)
+            addAction(BROADCAST_SERVICE_STARTED)
+        }
+        LocalBroadcastManager.getInstance(this).registerReceiver(mBroadcastReceiver, filter)
+
         Thread.setDefaultUncaughtExceptionHandler(AppExceptionHandler(this))
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.getBooleanExtra("wake_trigger", false)) {
+            stopDisconnectTimer()
+            hideScreenSaver()
+            resetScreenBrightness(false)
+        }
     }
 
     override fun onResume() {
         super.onResume()
-        val filter = IntentFilter()
-        filter.addAction(BROADCAST_ACTION_LOAD_URL)
-        filter.addAction(BROADCAST_ACTION_JS_EXEC)
-        filter.addAction(BROADCAST_ACTION_CLEAR_BROWSER_CACHE)
-        filter.addAction(BROADCAST_ACTION_RELOAD_PAGE)
-        filter.addAction(BROADCAST_ACTION_OPEN_SETTINGS)
-        filter.addAction(BROADCAST_SCREEN_BRIGHTNESS_CHANGE)
-        filter.addAction(BROADCAST_CLEAR_ALERT_MESSAGE)
-        filter.addAction(BROADCAST_ALERT_MESSAGE)
-        filter.addAction(BROADCAST_TOAST_MESSAGE)
-        filter.addAction(BROADCAST_SCREEN_WAKE)
-        filter.addAction(BROADCAST_SCREEN_WAKE_ON)
-        filter.addAction(BROADCAST_SCREEN_WAKE_OFF)
-        filter.addAction(BROADCAST_ACTION_SCREENSAVER_ON)
-        filter.addAction(BROADCAST_ACTION_SCREENSAVER_OFF)
-        filter.addAction(BROADCAST_ACTION_FULLSCREEN)
-        filter.addAction(BROADCAST_ACTION_DARK_THEME)
-        filter.addAction(BROADCAST_ACTION_PREVENT_SLEEP)
-        filter.addAction(BROADCAST_ACTION_ZOOM)
-        filter.addAction(BROADCAST_ACTION_GO_BACK)
-        filter.addAction(BROADCAST_ACTION_GO_FORWARD)
-        filter.addAction(BROADCAST_ACTION_BRIGHTNESS_WINDOW)
-        filter.addAction(BROADCAST_ACTION_NOTIFY)
-        filter.addAction(BROADCAST_ACTION_CLEAR_NOTIFY)
-        filter.addAction(BROADCAST_ACTION_REFRESH_UI)
-        filter.addAction(BROADCAST_SERVICE_STARTED)
-        val bm = LocalBroadcastManager.getInstance(this)
-        bm.registerReceiver(mBroadcastReceiver, filter)
         resetInactivityTimer()
     }
 
     override fun onPause() {
         super.onPause()
-        val bm = LocalBroadcastManager.getInstance(this)
-        bm.unregisterReceiver(mBroadcastReceiver)
     }
 
     override fun onStart() {
@@ -287,6 +295,10 @@ abstract class BaseBrowserActivity : DaggerAppCompatActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        try {
+            LocalBroadcastManager.getInstance(this).unregisterReceiver(mBroadcastReceiver)
+        } catch (_: Exception) {
+        }
         inactivityHandler.removeCallbacks(inactivityCallback)
         window.clearFlags(WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED)
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)

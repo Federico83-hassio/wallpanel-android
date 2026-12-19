@@ -207,10 +207,12 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
         val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
 
         //noinspection deprecation
-        partialWakeLock = if (Build.VERSION.SDK_INT > Build.VERSION_CODES.KITKAT) {
-            pm.newWakeLock(PowerManager.FULL_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP, "wallPanel:partialWakeLock")
-        } else {
-            pm.newWakeLock(PowerManager.FULL_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP or PowerManager.ON_AFTER_RELEASE, "wallPanel:partialWakeLock")
+        @Suppress("DEPRECATION")
+        partialWakeLock = pm.newWakeLock(
+            PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP or PowerManager.ON_AFTER_RELEASE,
+            "wallPanel:screenWakeLock"
+        ).apply {
+            setReferenceCounted(false)
         }
 
         // wifi lock
@@ -1805,7 +1807,44 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
     }
 
     // TODO temporarily wake screen
+    @SuppressLint("WakelockTimeout")
+    private fun turnScreenOnNow(durationMs: Long) {
+        val lockDuration = durationMs.coerceAtLeast(3000L)
+        try {
+            partialWakeLock?.let { wl ->
+                // Always release before re-acquiring so ACQUIRE_CAUSES_WAKEUP fires even if previously held
+                if (wl.isHeld) {
+                    wl.release()
+                }
+                wl.acquire(lockDuration)
+            }
+        } catch (e: Exception) {
+            Timber.w(e, "Failed to acquire screen wake lock")
+        }
+        // On Android 10+/HyperOS, bringing the Activity (with setTurnScreenOn/setShowWhenLocked)
+        // to the front guarantees physical display wake even when OEM power management ignores wake locks.
+        if (!isScreenOn) {
+            try {
+                val wakeIntent = Intent(
+                    applicationContext,
+                    xyz.wallpanel.app.ui.activities.BrowserActivityNative::class.java
+                ).apply {
+                    addFlags(
+                        Intent.FLAG_ACTIVITY_NEW_TASK or
+                            Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                            Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
+                    )
+                    putExtra("wake_trigger", true)
+                }
+                startActivity(wakeIntent)
+            } catch (e: Exception) {
+                Timber.w(e, "Failed to launch BrowserActivityNative for screen wake")
+            }
+        }
+    }
+
     private fun wakeScreen() {
+        turnScreenOnNow(10_000L)
         val intent = Intent(BROADCAST_SCREEN_WAKE)
         val bm = LocalBroadcastManager.getInstance(applicationContext)
         bm.sendBroadcast(intent)
@@ -1814,9 +1853,7 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
     @SuppressLint("WakelockTimeout")
     private fun wakeScreenOn(wakeTime: Long) {
         wakeActive = true
-        if (partialWakeLock != null && !partialWakeLock!!.isHeld) {
-            partialWakeLock?.acquire(wakeTime)
-        }
+        turnScreenOnNow(wakeTime)
         wakeScreenHandler.removeCallbacks(clearWakeScreenRunnable)
         wakeScreenHandler.postDelayed(clearWakeScreenRunnable, wakeTime)
         sendWakeScreenOn()

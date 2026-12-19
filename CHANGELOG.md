@@ -4,6 +4,17 @@ Every release APK is archived in `releases/` as `WallPanel-v<versionName>-<versi
 
 ---
 
+## v0.18.2 (`versionCode: 18201`) — 2026-12-19
+**APK:** `releases/WallPanel-v0.18.2-18201.apk`
+
+### Fix
+- **Reliable Display Wake from Screen-Off (`WallPanelService.kt`, `BaseBrowserActivity.kt`)**:
+  - Replaced single-shot `FULL_WAKE_LOCK` check with a non-reference-counted `SCREEN_BRIGHT_WAKE_LOCK | ACQUIRE_CAUSES_WAKEUP | ON_AFTER_RELEASE` helper (`turnScreenOnNow`) that releases and re-acquires cleanly so `ACQUIRE_CAUSES_WAKEUP` always fires.
+  - When the display is physically off on Android 10–15 / HyperOS, `turnScreenOnNow` also brings `BrowserActivityNative` to the front (`setTurnScreenOn(true)` + `setShowWhenLocked(true)`), guaranteeing physical display wake from `wake`, pop-up notifications, motion, and face detection.
+  - Moved `LocalBroadcastManager` receiver registration in `BaseBrowserActivity` from `onResume`/`onPause` to `onCreate`/`onDestroy` so commands and pop-up notifications are no longer dropped while the screen is off.
+
+---
+
 ## v0.18.1 (`versionCode: 18101`) — 2026-12-18
 **APK:** `releases/WallPanel-v0.18.1-18101.apk`
 
