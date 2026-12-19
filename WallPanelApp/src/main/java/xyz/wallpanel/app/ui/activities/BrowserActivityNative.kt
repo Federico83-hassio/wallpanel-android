@@ -386,9 +386,17 @@ class BrowserActivityNative : BaseBrowserActivity(), WebClientCallback {
     }
 
     private var specialPermPromptShown = false
+    private var specialPermPromptDeferred = false
+
+    override fun onResume() {
+        super.onResume()
+        if (!specialPermPromptDeferred) {
+            reconnectionHandler.postDelayed({ checkGuidedSpecialPermissions() }, 1500L)
+        }
+    }
 
     private fun checkGuidedSpecialPermissions() {
-        if (specialPermPromptShown || isFinishing || isDestroyed) return
+        if (specialPermPromptShown || specialPermPromptDeferred || isFinishing || isDestroyed) return
         val prefs = getSharedPreferences("wallpanel_setup", android.content.Context.MODE_PRIVATE)
         if (prefs.getBoolean("skip_special_perm_prompt", false)) return
 
@@ -417,6 +425,14 @@ class BrowserActivityNative : BaseBrowserActivity(), WebClientCallback {
             }
         }
 
+        val missingMiui = xyz.wallpanel.app.utils.MiuiPermissions.missingOps(this, isIt)
+        if (missingMiui.isNotEmpty()) {
+            missing.add(
+                ((if (isIt) "• Permessi Xiaomi: " else "• Xiaomi permissions: ") + missingMiui.joinToString(", ")) to
+                    Intent("wallpanel.internal.MIUI_EDITOR")
+            )
+        }
+
         if (missing.isEmpty()) return
         specialPermPromptShown = true
 
@@ -432,7 +448,12 @@ class BrowserActivityNative : BaseBrowserActivity(), WebClientCallback {
             .setMessage(body)
             .setPositiveButton(if (isIt) "Abilita ora" else "Enable now") { _, _ ->
                 try {
-                    startActivity(missing.first().second)
+                    val first = missing.first().second
+                    if (first.action == "wallpanel.internal.MIUI_EDITOR") {
+                        xyz.wallpanel.app.utils.MiuiPermissions.launchPermissionEditor(this)
+                    } else {
+                        startActivity(first)
+                    }
                 } catch (e: Exception) {
                     Timber.w(e, "Failed launching special permission intent")
                 }
@@ -440,7 +461,10 @@ class BrowserActivityNative : BaseBrowserActivity(), WebClientCallback {
             .setNeutralButton(if (isIt) "Non chiedere più" else "Don't ask again") { _, _ ->
                 prefs.edit().putBoolean("skip_special_perm_prompt", true).apply()
             }
-            .setNegativeButton(if (isIt) "Dopo" else "Later", null)
+            .setNegativeButton(if (isIt) "Dopo" else "Later") { _, _ ->
+                specialPermPromptDeferred = true
+            }
+            .setOnDismissListener { specialPermPromptShown = false }
             .show()
     }
 

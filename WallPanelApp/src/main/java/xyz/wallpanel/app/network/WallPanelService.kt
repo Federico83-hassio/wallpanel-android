@@ -479,6 +479,11 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
             diag.put("deviceOwner", if (::deviceOwnerManager.isInitialized) deviceOwnerManager.isDeviceOwner() else false)
             diag.put("ttsReady", textToSpeechModule?.isInitialized == true)
             diag.put("mqttConnected", mqttConnected)
+            if (xyz.wallpanel.app.utils.MiuiPermissions.isMiui()) {
+                xyz.wallpanel.app.utils.MiuiPermissions.isOpAllowed(applicationContext, xyz.wallpanel.app.utils.MiuiPermissions.OP_SHOW_WHEN_LOCKED)?.let { diag.put("miuiLockScreen", it) }
+                xyz.wallpanel.app.utils.MiuiPermissions.isOpAllowed(applicationContext, xyz.wallpanel.app.utils.MiuiPermissions.OP_BACKGROUND_POPUP)?.let { diag.put("miuiBackgroundPopup", it) }
+                xyz.wallpanel.app.utils.MiuiPermissions.isOpAllowed(applicationContext, xyz.wallpanel.app.utils.MiuiPermissions.OP_AUTOSTART)?.let { diag.put("miuiAutostart", it) }
+            }
         } catch (_: Exception) {
         }
         return diag
