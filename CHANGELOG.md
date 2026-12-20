@@ -4,13 +4,15 @@ Every release APK is archived in `releases/` as `WallPanel-v<versionName>-<versi
 
 ---
 
-## v0.19.2-beta (`versionCode: 19201`) — LOCAL TEST BUILD (not published)
+## v0.19.2 (`versionCode: 19204`) — 2026-12-20
+**APK:** `releases/WallPanel-v0.19.2-19204.apk`
 
-### Fix
-- **Xiaomi HyperOS / MIUI permission self-check (`MiuiPermissions.kt`, `WallPanelService.kt`, `BrowserActivityNative.kt`, `remote_panel.html`)**:
-  - Detects the three MIUI-specific permissions that HyperOS resets to *ignore* after every app update and that silently break wake-on-motion: *Show on lock screen* (`10020`), *Display pop-up windows while running in background* (`10021`) and *Autostart* (`10008`).
-  - They are listed in `diagnostics` of `GET /api/state` and in the web *Tablet Health & Permissions Check* (shown only on Xiaomi/Redmi/POCO devices).
-  - The guided setup prompt now opens the Xiaomi *Other permissions* editor directly and re-checks automatically when the user returns to the app (the **Later** button postpones the prompt for the current session).
+### Fix & Improvements
+- **Xiaomi HyperOS / MIUI Permission Self-Check (`MiuiPermissions.kt`, `WallPanelService.kt`, `BrowserActivityNative.kt`, `remote_panel.html`)**:
+  - Detects Xiaomi-specific AppOps reset after app updates that break wake-on-motion: *Show on lock screen* (`10020`), *Display pop-up windows while running in background* (`10021`), and informational *Autostart* (`10008`).
+  - Shown in `diagnostics` of `GET /api/state` and in the web *Tablet Health & Permissions Check* (only on Xiaomi/Redmi/POCO devices).
+  - Guided setup prompt opens Xiaomi's *Other permissions* editor directly for lock-screen and background-popup permissions (dropping Autostart from the blocking prompt since HyperOS tablets hide WallPanel from that list) and re-checks automatically on resume.
+  - Confirmed 15h+ continuous standby stability on Mi Pad 5 with `Face Detection` disabled (`cameraMotionWake` + `350ms` throttling).
 
 ---
 

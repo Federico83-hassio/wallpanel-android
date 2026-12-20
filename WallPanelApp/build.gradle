@@ -24,8 +24,7 @@ plugins {
 def versionMajor = 0
 def versionMinor = 19
 def versionPatch = 2
-def versionBuild = 3
-def versionSuffix = "-beta"
+def versionBuild = 4
 
 android {
     namespace 'xyz.wallpanel.app'
@@ -41,7 +40,7 @@ android {
         minSdk 26
         targetSdk 34
         versionCode versionMajor * 10000 + versionMinor * 1000 + versionPatch * 100 + versionBuild
-        versionName "${versionMajor}.${versionMinor}.${versionPatch}${versionSuffix}"
+        versionName "${versionMajor}.${versionMinor}.${versionPatch}"
         vectorDrawables.useSupportLibrary = true
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
