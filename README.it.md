@@ -8,6 +8,31 @@ Un fork modernizzato e mantenuto di [TheTimeWalker/wallpanel-android](https://gi
 
 ---
 
+## Screenshot (Pannello Web di Controllo Remoto)
+
+Tutti gli screenshot qui sotto mostrano la Web UI offline integrata (`http://<ip-tablet>:2971`) con dati dimostrativi:
+
+| Plance & Preset | Controlli & Audio |
+| :---: | :---: |
+| ![Plance](docs/screenshots/01-dashboards.jpg) | ![Controlli e Audio](docs/screenshots/02-controls-audio.jpg) |
+
+| Notifiche Pop-up | Sistema, Diagnostica & OTA |
+| :---: | :---: |
+| ![Notifiche](docs/screenshots/03-notifications.jpg) | ![Sistema e OTA](docs/screenshots/07-system-ota.jpg) |
+
+| Impostazioni — MQTT & Home Assistant | Impostazioni — Fotocamera & Movimento |
+| :---: | :---: |
+| ![Impostazioni MQTT](docs/screenshots/04-settings-mqtt.jpg) | ![Impostazioni Fotocamera](docs/screenshots/05-settings-camera.jpg) |
+
+<details>
+<summary>Altri screenshot (Impostazioni Generali)</summary>
+
+![Impostazioni Generali](docs/screenshots/06-settings-general.jpg)
+
+</details>
+
+---
+
 ## Funzionalità principali
 
 ### Compatibilità Android moderno & HyperOS
