@@ -24,10 +24,17 @@ import android.graphics.ImageFormat
 import android.graphics.Matrix
 import android.graphics.Rect
 import android.graphics.YuvImage
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraManager
+import android.hardware.camera2.CaptureRequest
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.util.Range
 import android.util.Size
+import androidx.annotation.OptIn
+import androidx.camera.camera2.interop.Camera2Interop
+import androidx.camera.camera2.interop.ExperimentalCamera2Interop
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
@@ -94,6 +101,9 @@ constructor(private val context: Context) {
     private var lastJpegEncodeMs: Long = 0L
     private var lastFaceCheckMs: Long = 0L
     private var lastQrCheckMs: Long = 0L
+
+    private var lumaBuffer: IntArray = IntArray(0)
+    private var lumaRowBytes: ByteArray = ByteArray(0)
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private val analysisExecutor = Executors.newSingleThreadExecutor()
@@ -257,11 +267,12 @@ constructor(private val context: Context) {
                     )
                     .build()
 
-                val analysis = ImageAnalysis.Builder()
+                val analysisBuilder = ImageAnalysis.Builder()
                     .setResolutionSelector(resolutionSelector)
                     .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                     .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_YUV_420_888)
-                    .build()
+                applyLowestSupportedFpsRange(analysisBuilder, configuration.cameraId)
+                val analysis = analysisBuilder.build()
 
                 analysis.setAnalyzer(analysisExecutor) { imageProxy ->
                     processFrame(imageProxy, configuration)
@@ -405,22 +416,63 @@ constructor(private val context: Context) {
         }
     }
 
+    @OptIn(ExperimentalCamera2Interop::class)
+    private fun applyLowestSupportedFpsRange(builder: ImageAnalysis.Builder, cameraId: Int) {
+        try {
+            val manager = context.getSystemService(Context.CAMERA_SERVICE) as? CameraManager ?: return
+            val targetFacing = if (cameraId == 1) {
+                CameraCharacteristics.LENS_FACING_FRONT
+            } else {
+                CameraCharacteristics.LENS_FACING_BACK
+            }
+            val selectedId = manager.cameraIdList.firstOrNull { id ->
+                manager.getCameraCharacteristics(id)
+                    .get(CameraCharacteristics.LENS_FACING) == targetFacing
+            } ?: manager.cameraIdList.firstOrNull() ?: return
+
+            val ranges: Array<Range<Int>>? = manager.getCameraCharacteristics(selectedId)
+                .get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES)
+            val best = ranges
+                ?.filter { it.lower > 0 && it.upper > 0 }
+                ?.minWithOrNull(compareBy<Range<Int>> { it.upper }.thenBy { it.lower })
+            if (best != null) {
+                Camera2Interop.Extender(builder)
+                    .setCaptureRequestOption(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, best)
+                Timber.i("CameraX hardware FPS capped to %s (camera=%s)", best.toString(), selectedId)
+            }
+        } catch (e: Exception) {
+            Timber.w(e, "Failed to apply CameraX FPS range limit")
+        }
+    }
+
     private fun extractLumaIntArray(imageProxy: ImageProxy): IntArray {
         val width = imageProxy.width
         val height = imageProxy.height
+        val total = width * height
+        if (lumaBuffer.size != total) {
+            lumaBuffer = IntArray(total)
+        }
+        val out = lumaBuffer
         val yPlane = imageProxy.planes[0]
         val yBuffer = yPlane.buffer
         val rowStride = yPlane.rowStride
         val pixelStride = yPlane.pixelStride
-        val out = IntArray(width * height)
         var outIndex = 0
-        for (row in 0 until height) {
-            val rowOffset = row * rowStride
-            if (pixelStride == 1) {
+        if (pixelStride == 1) {
+            if (lumaRowBytes.size < width) {
+                lumaRowBytes = ByteArray(width)
+            }
+            val rowBuf = lumaRowBytes
+            for (row in 0 until height) {
+                yBuffer.position(row * rowStride)
+                yBuffer.get(rowBuf, 0, width)
                 for (col in 0 until width) {
-                    out[outIndex++] = yBuffer.get(rowOffset + col).toInt() and 0xFF
+                    out[outIndex++] = rowBuf[col].toInt() and 0xFF
                 }
-            } else {
+            }
+        } else {
+            for (row in 0 until height) {
+                val rowOffset = row * rowStride
                 for (col in 0 until width) {
                     out[outIndex++] = yBuffer.get(rowOffset + col * pixelStride).toInt() and 0xFF
                 }
@@ -518,7 +570,7 @@ constructor(private val context: Context) {
     }
 
     companion object {
-        private const val SCREEN_OFF_MOTION_INTERVAL_MS = 350L
+        private const val SCREEN_OFF_MOTION_INTERVAL_MS = 500L
         private const val SCREEN_OFF_FACE_INTERVAL_MS = 1000L
     }
 }
