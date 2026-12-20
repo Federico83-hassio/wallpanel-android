@@ -258,7 +258,16 @@ constructor(private val context: Context) {
                 cameraProvider = provider
 
                 val selector = resolveCameraSelector(provider, configuration.cameraId)
-                val resolutionSelector = ResolutionSelector.Builder()
+                val analysisResolutionSelector = ResolutionSelector.Builder()
+                    .setResolutionStrategy(
+                        ResolutionStrategy(
+                            Size(320, 240),
+                            ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER
+                        )
+                    )
+                    .build()
+
+                val previewResolutionSelector = ResolutionSelector.Builder()
                     .setResolutionStrategy(
                         ResolutionStrategy(
                             Size(640, 480),
@@ -268,7 +277,7 @@ constructor(private val context: Context) {
                     .build()
 
                 val analysisBuilder = ImageAnalysis.Builder()
-                    .setResolutionSelector(resolutionSelector)
+                    .setResolutionSelector(analysisResolutionSelector)
                     .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                     .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_YUV_420_888)
                 applyLowestSupportedFpsRange(analysisBuilder, configuration.cameraId)
@@ -287,7 +296,7 @@ constructor(private val context: Context) {
                 val sp = previewSurfaceProvider
                 if (sp != null) {
                     val preview = Preview.Builder()
-                        .setResolutionSelector(resolutionSelector)
+                        .setResolutionSelector(previewResolutionSelector)
                         .build()
                         .also { it.setSurfaceProvider(sp) }
                     previewUseCase = preview
@@ -570,7 +579,7 @@ constructor(private val context: Context) {
     }
 
     companion object {
-        private const val SCREEN_OFF_MOTION_INTERVAL_MS = 500L
+        private const val SCREEN_OFF_MOTION_INTERVAL_MS = 750L
         private const val SCREEN_OFF_FACE_INTERVAL_MS = 1000L
     }
 }
