@@ -1304,6 +1304,9 @@ const I18N = {
     diagDo: 'Device Owner',
     diagTts: 'TTS Engine',
     diagMqtt: 'MQTT',
+    diagMiuiLock: 'Xiaomi: show on lock screen',
+    diagMiuiPopup: 'Xiaomi: background pop-ups',
+    diagMiuiAuto: 'Xiaomi: autostart',
     btnCheckGithub: '🔍 Check GitHub Updates',
     checkingGithub: 'Checking GitHub...',
     upToDate: (v) => `Up to date (v${v})`,
@@ -1568,6 +1571,9 @@ const I18N = {
     diagDo: 'Device Owner',
     diagTts: 'Sintesi Vocale (TTS)',
     diagMqtt: 'MQTT',
+    diagMiuiLock: 'Xiaomi: mostra in schermata di blocco',
+    diagMiuiPopup: 'Xiaomi: popup in background',
+    diagMiuiAuto: 'Xiaomi: avvio automatico',
     btnCheckGithub: '🔍 Controlla aggiornamenti GitHub',
     checkingGithub: 'Controllo su GitHub...',
     upToDate: (v) => `Aggiornata all'ultima versione (v${v})`,
@@ -1809,8 +1815,11 @@ function renderHealthDiagnostics(diag) {
     ['dndOff', 'diagDnd', true],
     ['deviceOwner', 'diagDo', false],
     ['ttsReady', 'diagTts', false],
-    ['mqttConnected', 'diagMqtt', false]
-  ];
+    ['mqttConnected', 'diagMqtt', false],
+    ['miuiLockScreen', 'diagMiuiLock', true],
+    ['miuiBackgroundPopup', 'diagMiuiPopup', true],
+    ['miuiAutostart', 'diagMiuiAuto', false]
+  ].filter(([k]) => k in diag);
   box.innerHTML = items.map(([k, lblKey, critical]) => {
     const ok = !!diag[k];
     const dotCls = ok ? 'ok' : (critical ? 'danger' : 'warn');

@@ -338,7 +338,7 @@ For rock-solid 24/7 kiosk operation (no background kills, reliable wake-on-motio
 ### 6.1 Android / OEM System Settings (Crucial on Xiaomi HyperOS / MIUI)
 1. **Battery & Background Execution:**
    - Go to **Settings → Apps → Manage apps → WallPanel → Battery saver** and select **No restrictions**.
-   - Enable **Autostart**.
+   - **Recommended:** Set WallPanel as the **default Home Launcher** — Android always starts it at boot (even on HyperOS tablets where *Autostart* is hidden) and returns straight to the dashboard.
    - *Why:* OEM watchdogs (such as HyperOS `ScreenOffCPUCheckKill`) automatically kill foreground apps if background CPU exceeds ~6% while the screen is off.
 2. **Required App Permissions:**
    - **Camera:** Allow (for motion/face wake and MJPEG stream).
