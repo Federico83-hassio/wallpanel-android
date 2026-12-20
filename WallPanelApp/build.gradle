@@ -24,7 +24,7 @@ plugins {
 def versionMajor = 0
 def versionMinor = 20
 def versionPatch = 0
-def versionBuild = 2
+def versionBuild = 3
 def versionSuffix = "-beta"
 
 android {
@@ -137,6 +137,7 @@ dependencies {
     implementation "androidx.camera:camera-core:${cameraxVersion}"
     implementation "androidx.camera:camera-camera2:${cameraxVersion}"
     implementation "androidx.camera:camera-lifecycle:${cameraxVersion}"
+    implementation "androidx.camera:camera-view:${cameraxVersion}"
 
     // Vision (optional face & QR code detection)
     implementation 'com.google.android.gms:play-services-vision:20.1.3'

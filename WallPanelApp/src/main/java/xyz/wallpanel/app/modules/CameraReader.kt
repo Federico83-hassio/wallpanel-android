@@ -31,6 +31,7 @@ import android.util.Size
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
+import androidx.camera.core.Preview
 import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
@@ -68,7 +69,11 @@ constructor(private val context: Context) {
     private var lumaMotionDetector: AggregateLumaMotionDetection? = null
     private var cameraProvider: ProcessCameraProvider? = null
     private var imageAnalysis: ImageAnalysis? = null
+    private var previewUseCase: Preview? = null
     private var lifecycleOwner: InternalCameraLifecycleOwner? = null
+
+    @Volatile
+    private var previewSurfaceProvider: Preview.SurfaceProvider? = null
 
     private val byteArray = MutableLiveData<ByteArray>()
     private val snapshotPending = AtomicBoolean(true)
@@ -103,6 +108,10 @@ constructor(private val context: Context) {
         screenActive = active
     }
 
+    fun setPreviewSurfaceProvider(provider: Preview.SurfaceProvider?) {
+        previewSurfaceProvider = provider
+    }
+
     fun stopCamera() {
         Timber.d("stopCamera (CameraX)")
         running = false
@@ -114,6 +123,7 @@ constructor(private val context: Context) {
             try {
                 imageAnalysis?.clearAnalyzer()
                 imageAnalysis = null
+                previewUseCase = null
                 cameraProvider?.unbindAll()
             } catch (e: Exception) {
                 Timber.w(e, "Error unbinding CameraX")
@@ -263,8 +273,19 @@ constructor(private val context: Context) {
                 lifecycleOwner = owner
 
                 provider.unbindAll()
-                provider.bindToLifecycle(owner, selector, analysis)
-                Timber.i("CameraX started successfully (cameraId=${configuration.cameraId})")
+                val sp = previewSurfaceProvider
+                if (sp != null) {
+                    val preview = Preview.Builder()
+                        .setResolutionSelector(resolutionSelector)
+                        .build()
+                        .also { it.setSurfaceProvider(sp) }
+                    previewUseCase = preview
+                    provider.bindToLifecycle(owner, selector, preview, analysis)
+                } else {
+                    previewUseCase = null
+                    provider.bindToLifecycle(owner, selector, analysis)
+                }
+                Timber.i("CameraX started successfully (cameraId=${configuration.cameraId}, preview=${sp != null})")
             } catch (e: Exception) {
                 Timber.e(e, "Failed to start CameraX")
                 cameraCallback?.onCameraError()

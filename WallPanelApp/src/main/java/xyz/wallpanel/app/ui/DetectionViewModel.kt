@@ -88,6 +88,10 @@ constructor(application: Application, private val configuration: Configuration,
         setCameras(cameraList)
     }
 
+    fun setPreviewSurfaceProvider(provider: androidx.camera.core.Preview.SurfaceProvider?) {
+        cameraReader.setPreviewSurfaceProvider(provider)
+    }
+
     fun startCameraPreview(callback: CameraCallback, preview: CameraSourcePreview?) {
         Timber.d("startCameraPreview")
         if (configuration.hasCameraDetections()) {

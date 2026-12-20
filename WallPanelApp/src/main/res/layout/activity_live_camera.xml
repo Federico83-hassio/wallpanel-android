@@ -21,19 +21,16 @@
     android:layout_height="match_parent"
     android:keepScreenOn="true">
 
-    <LinearLayout
-        android:orientation="vertical"
-        android:layout_gravity="center"
-        android:gravity="center"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content">
+    <androidx.camera.view.PreviewView
+        android:id="@+id/cameraXPreview"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
 
-        <xyz.wallpanel.app.ui.views.CameraSourcePreview
-            android:id="@+id/imageView_preview"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"/>
-
-    </LinearLayout>
+    <xyz.wallpanel.app.ui.views.CameraSourcePreview
+        android:id="@+id/imageView_preview"
+        android:layout_width="1dp"
+        android:layout_height="1dp"
+        android:visibility="gone" />
 
 
     <FrameLayout
