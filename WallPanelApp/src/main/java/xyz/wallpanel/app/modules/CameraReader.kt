@@ -82,6 +82,9 @@ constructor(private val context: Context) {
     @Volatile
     private var running: Boolean = false
 
+    @Volatile
+    private var sessionId: Long = 0L
+
     private var lastMotionCheckMs: Long = 0L
     private var lastJpegEncodeMs: Long = 0L
     private var lastFaceCheckMs: Long = 0L
@@ -103,7 +106,9 @@ constructor(private val context: Context) {
     fun stopCamera() {
         Timber.d("stopCamera (CameraX)")
         running = false
+        sessionId++
         cameraCallback = null
+        mainHandler.removeCallbacksAndMessages(null)
 
         val stopTask = Runnable {
             try {
@@ -150,8 +155,13 @@ constructor(private val context: Context) {
             stopCamera()
             return
         }
+        val mySession = ++sessionId
+        running = true
+        cameraCallback = callback
+        mainHandler.removeCallbacksAndMessages(null)
         mainHandler.post {
-            startCameraInternal(callback, configuration)
+            if (mySession != sessionId || !running) return@post
+            startCameraInternal(mySession, callback, configuration)
         }
     }
 
@@ -165,7 +175,8 @@ constructor(private val context: Context) {
         startCamera(callback, configuration)
     }
 
-    private fun startCameraInternal(callback: CameraCallback, configuration: Configuration) {
+    private fun startCameraInternal(mySession: Long, callback: CameraCallback, configuration: Configuration) {
+        if (mySession != sessionId || !running) return
         // Cleanly unbind any previous session without clearing callback yet
         try {
             imageAnalysis?.clearAnalyzer()
@@ -221,7 +232,7 @@ constructor(private val context: Context) {
 
         val providerFuture = ProcessCameraProvider.getInstance(context)
         providerFuture.addListener({
-            if (!running) return@addListener
+            if (!running || mySession != sessionId) return@addListener
             try {
                 val provider = providerFuture.get()
                 cameraProvider = provider
@@ -321,9 +332,9 @@ constructor(private val context: Context) {
                 lastJpegEncodeMs = now
                 val rotation = ((imageProxy.imageInfo.rotationDegrees + configuration.cameraRotate.toInt()) % 360 + 360) % 360
                 val jpeg = encodeNv21ToJpeg(nv21, width, height, rotation)
-                if (jpeg != null) {
+                jpeg?.let {
                     snapshotPending.set(false)
-                    byteArray.postValue(jpeg)
+                    byteArray.postValue(it)
                 }
             }
 
