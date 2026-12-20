@@ -4,6 +4,18 @@ Every release APK is archived in `releases/` as `WallPanel-v<versionName>-<versi
 
 ---
 
+## v0.20.0-beta (`versionCode: 20001`) — LOCAL TEST BUILD (not published)
+
+### New Camera Engine
+- **AndroidX CameraX 1.4.1 (`CameraReader.kt`, `build.gradle`)**:
+  - Replaced deprecated `Camera1` + `play-services-vision` `CameraSource` pipeline with modern **CameraX `ImageAnalysis`** (`STRATEGY_KEEP_ONLY_LATEST`, `640×480` target resolution) using an internal `LifecycleOwner`.
+  - **Direct Y-plane motion detection:** reads luminance directly from `ImageProxy.planes[0]` without full NV21→RGB conversion, reducing standby CPU usage even further.
+  - **Screen-off throttling:** analyzes motion every `350ms` (~3 checks/sec) when the screen is off, and respects user `cameraFPS` when awake.
+  - **On-demand MJPEG encoding:** converts `YUV_420_888` → `NV21` → `YuvImage` → JPEG **only** when `/camera/stream` has active clients or `/camera/snapshot` requests a frame, with automatic `imageInfo.rotationDegrees + cameraRotate`.
+  - Keeps optional `FaceDetector` / `BarcodeDetector` compatibility (fed from CameraX frames only when explicitly enabled).
+
+---
+
 ## v0.19.2 (`versionCode: 19204`) — 2026-12-20
 **APK:** `releases/WallPanel-v0.19.2-19204.apk`
 
