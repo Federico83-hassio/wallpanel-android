@@ -1071,6 +1071,15 @@
         <button onclick="installOtaUrl()" data-i18n="btnOtaUrl">Install from URL</button>
       </div>
 
+      <details id="exitInfoDetails" ontoggle="if(this.open) loadExitInfo()">
+        <summary data-i18n="sumExitInfo">Process Exit History (Crash &amp; Kill Diagnostics)</summary>
+        <div class="row" style="margin:8px 0; justify-content:space-between;">
+          <span style="font-size:0.8rem; color:var(--muted);" data-i18n="descExitInfo">Zero background CPU — reads Android exit-info only when opened (Android 11+).</span>
+          <button onclick="loadExitInfo()" data-i18n="btnRefreshExitInfo">Refresh</button>
+        </div>
+        <div id="exitInfoList" style="font-size:0.8rem; color:var(--muted);">—</div>
+      </details>
+
       <details>
         <summary data-i18n="sumDeviceOwner">How to enable Device Owner (one-time via USB ADB, no root required)</summary>
         <p style="font-size:0.82rem; color:var(--muted); margin:8px 0 6px;" data-i18n="descDeviceOwner">
@@ -1317,6 +1326,11 @@ const I18N = {
     uploading: 'Uploading',
     phOtaUrl: 'Or direct URL to an .apk file (e.g. http://192.168.1.x:8000/WallPanel.apk)',
     btnOtaUrl: 'Install from URL',
+    sumExitInfo: 'Process Exit History (Crash & Kill Diagnostics)',
+    descExitInfo: 'Zero background CPU — reads Android exit-info only when opened (Android 11+).',
+    btnRefreshExitInfo: 'Refresh',
+    exitUnsupported: 'Not supported on this Android version (requires Android 11+).',
+    exitEmpty: 'No historical exit entries found.',
     sumDeviceOwner: 'How to enable Device Owner (one-time via USB ADB, no root required)',
     descDeviceOwner: 'On Android, temporarily remove user accounts (Google / vendor accounts) before running the command (you can re-add them right after), enable USB Debugging, then run from your computer:',
     sumApiRef: 'REST API & Home Assistant Quick Reference',
@@ -1584,6 +1598,11 @@ const I18N = {
     uploading: 'Caricamento',
     phOtaUrl: 'Oppure URL diretto a un file .apk (es. http://192.168.1.x:8000/WallPanel.apk)',
     btnOtaUrl: 'Installa da URL',
+    sumExitInfo: 'Cronologia arresti app (Diagnostica crash e kill)',
+    descExitInfo: 'Zero CPU in background — legge exit-info solo quando apri questa sezione (Android 11+).',
+    btnRefreshExitInfo: 'Aggiorna',
+    exitUnsupported: 'Non supportato su questa versione di Android (serve Android 11+).',
+    exitEmpty: 'Nessun arresto registrato nello storico.',
     sumDeviceOwner: 'Come attivare Device Owner (1 sola volta via cavo USB, senza root)',
     descDeviceOwner: 'Su Android, rimuovi temporaneamente gli account utente (Google / produttore) prima di lanciare il comando (potrai riaggiungerli subito dopo), abilita Debug USB, poi esegui dal PC:',
     sumApiRef: 'Riferimento rapido API REST & Home Assistant',
@@ -2498,6 +2517,37 @@ curl -X POST ${base}/api/system/restart-app
 # Silent OTA APK upload from computer
 curl -X POST ${base}/api/ota/upload -H "Content-Type: application/octet-stream" \\
   --data-binary @WallPanel.apk`;
+  }
+}
+
+async function loadExitInfo() {
+  const el = document.getElementById('exitInfoList');
+  if (!el) return;
+  el.textContent = '...';
+  try {
+    const r = await fetch('/api/exit-info');
+    const data = await r.json();
+    if (!data.supported) {
+      el.textContent = t('exitUnsupported');
+      return;
+    }
+    const items = (data.items || []).filter(i => i.process === 'xyz.wallpanel.app' || !i.process.includes('sandboxed_process'));
+    if (!items.length) {
+      el.textContent = t('exitEmpty');
+      return;
+    }
+    el.innerHTML = items.map(it => {
+      const desc = it.description ? ` — ${it.description}` : '';
+      const bad = /CRASH|ANR|LOW_MEMORY|EXCESSIVE/i.test(it.reason) || /ScreenOffCPU|OneKeyClean/i.test(it.description || '');
+      const col = bad ? 'var(--amber)' : 'var(--muted)';
+      return `<div style="padding:6px 8px; margin-bottom:4px; border:1px solid var(--border); border-radius:8px; background:rgba(15,23,42,0.5);">
+        <strong style="color:${col};">${it.timestamp}</strong> &middot; <span style="color:var(--text);">${it.reason}</span>
+        <span style="color:var(--muted);"> (RSS ${it.rssMb} MB)</span>
+        <div style="color:var(--muted); margin-top:2px; word-break:break-word;">${desc || '—'}</div>
+      </div>`;
+    }).join('');
+  } catch (e) {
+    el.textContent = 'Error: ' + e.message;
   }
 }
 

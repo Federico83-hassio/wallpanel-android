@@ -1353,6 +1353,57 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
             sendJson(response, JSONObject().put("result", ok).put("message", msg), if (ok) 200 else 500)
         }
 
+        server.addAction("GET", "/api/exit-info") { _, response ->
+            Timber.i("GET Arrived (/api/exit-info)")
+            val out = JSONObject()
+            val items = JSONArray()
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                out.put("supported", true)
+                try {
+                    val am = getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+                    val sdf = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.getDefault())
+                    val reasons = am.getHistoricalProcessExitReasons(packageName, 0, 20)
+                    for (info in reasons) {
+                        val reasonName = when (info.reason) {
+                            android.app.ApplicationExitInfo.REASON_EXIT_SELF -> "EXIT_SELF"
+                            android.app.ApplicationExitInfo.REASON_SIGNALED -> "SIGNALED"
+                            android.app.ApplicationExitInfo.REASON_LOW_MEMORY -> "LOW_MEMORY"
+                            android.app.ApplicationExitInfo.REASON_CRASH -> "CRASH"
+                            android.app.ApplicationExitInfo.REASON_CRASH_NATIVE -> "CRASH_NATIVE"
+                            android.app.ApplicationExitInfo.REASON_ANR -> "ANR"
+                            android.app.ApplicationExitInfo.REASON_INITIALIZATION_FAILURE -> "INIT_FAILURE"
+                            android.app.ApplicationExitInfo.REASON_PERMISSION_CHANGE -> "PERMISSION_CHANGE"
+                            android.app.ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE -> "EXCESSIVE_RESOURCE"
+                            android.app.ApplicationExitInfo.REASON_USER_REQUESTED -> "USER_REQUESTED"
+                            android.app.ApplicationExitInfo.REASON_USER_STOPPED -> "USER_STOPPED"
+                            android.app.ApplicationExitInfo.REASON_DEPENDENCY_DIED -> "DEPENDENCY_DIED"
+                            android.app.ApplicationExitInfo.REASON_OTHER -> "OTHER_SYSTEM_KILL"
+                            else -> "UNKNOWN(${info.reason})"
+                        }
+                        items.put(JSONObject().apply {
+                            put("timestamp", sdf.format(java.util.Date(info.timestamp)))
+                            put("epochMs", info.timestamp)
+                            put("pid", info.pid)
+                            put("process", info.processName ?: "")
+                            put("reasonCode", info.reason)
+                            put("reason", reasonName)
+                            put("description", info.description ?: "")
+                            put("importance", info.importance)
+                            put("pssMb", (info.pss / 1024L))
+                            put("rssMb", (info.rss / 1024L))
+                        })
+                    }
+                } catch (e: Exception) {
+                    Timber.w(e, "Failed to read historical process exit reasons")
+                    out.put("error", e.message ?: "unknown error")
+                }
+            } else {
+                out.put("supported", false)
+            }
+            out.put("items", items)
+            sendJson(response, out)
+        }
+
         server.addAction("GET", "/api/ota/check") { _, response ->
             Timber.i("GET Arrived (/api/ota/check)")
             Thread {
