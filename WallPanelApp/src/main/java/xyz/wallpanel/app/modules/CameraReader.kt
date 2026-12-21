@@ -47,6 +47,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.LiveData
+import androidx.lifecycle.MediatorLiveData
 import androidx.lifecycle.MutableLiveData
 import com.google.android.gms.vision.Frame
 import com.google.android.gms.vision.barcode.Barcode
@@ -83,10 +84,22 @@ constructor(private val context: Context) {
     private var previewSurfaceProvider: Preview.SurfaceProvider? = null
 
     private val byteArray = MutableLiveData<ByteArray>()
+    private val legacyReader = LegacyCamera1Reader(context)
+    private val combinedJpeg = MediatorLiveData<ByteArray>().apply {
+        addSource(byteArray) { if (!useLegacyActive) value = it }
+        addSource(legacyReader.getJpeg()) { if (useLegacyActive) value = it }
+    }
     private val snapshotPending = AtomicBoolean(true)
 
     @Volatile
+    private var useLegacyActive: Boolean = false
+
+    @Volatile
     var mjpegStreamingActive: Boolean = false
+        set(value) {
+            field = value
+            legacyReader.mjpegStreamingActive = value
+        }
 
     @Volatile
     private var screenActive: Boolean = true
@@ -108,14 +121,16 @@ constructor(private val context: Context) {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val analysisExecutor = Executors.newSingleThreadExecutor()
 
-    fun getJpeg(): LiveData<ByteArray> = byteArray
+    fun getJpeg(): LiveData<ByteArray> = combinedJpeg
 
     fun requestSnapshot() {
         snapshotPending.set(true)
+        legacyReader.requestSnapshot()
     }
 
     fun setScreenActive(active: Boolean) {
         screenActive = active
+        legacyReader.setScreenActive(active)
     }
 
     fun setPreviewSurfaceProvider(provider: Preview.SurfaceProvider?) {
@@ -123,11 +138,12 @@ constructor(private val context: Context) {
     }
 
     fun stopCamera() {
-        Timber.d("stopCamera (CameraX)")
+        Timber.d("stopCamera (legacy=$useLegacyActive)")
         running = false
         sessionId++
         cameraCallback = null
         mainHandler.removeCallbacksAndMessages(null)
+        legacyReader.stopCamera()
 
         val stopTask = Runnable {
             try {
@@ -170,11 +186,37 @@ constructor(private val context: Context) {
 
     @SuppressLint("MissingPermission")
     fun startCamera(callback: CameraCallback, configuration: Configuration) {
-        Timber.d("startCamera (CameraX)")
         if (!configuration.cameraEnabled) {
             stopCamera()
             return
         }
+        val wantLegacy = configuration.useLegacyCamera
+        useLegacyActive = wantLegacy
+        if (wantLegacy) {
+            Timber.d("startCamera (Legacy Camera1)")
+            // Stop CameraX side cleanly before starting Camera1
+            running = false
+            sessionId++
+            mainHandler.removeCallbacksAndMessages(null)
+            mainHandler.post {
+                try {
+                    imageAnalysis?.clearAnalyzer()
+                    imageAnalysis = null
+                    previewUseCase = null
+                    cameraProvider?.unbindAll()
+                    lifecycleOwner?.moveToDestroyed()
+                    lifecycleOwner = null
+                } catch (_: Exception) {
+                }
+                releaseDetectors()
+                legacyReader.setScreenActive(screenActive)
+                legacyReader.mjpegStreamingActive = mjpegStreamingActive
+                legacyReader.startCamera(callback, configuration)
+            }
+            return
+        }
+        Timber.d("startCamera (CameraX)")
+        legacyReader.stopCamera()
         val mySession = ++sessionId
         running = true
         cameraCallback = callback
@@ -340,9 +382,12 @@ constructor(private val context: Context) {
                     lastMotionCheckMs = now
                     val luma = extractLumaIntArray(imageProxy)
                     var lumaSum = 0
-                    for (v in luma) {
-                        lumaSum += v
+                    var idx = 0
+                    while (idx < luma.size) {
+                        lumaSum += luma[idx]
+                        idx += 4
                     }
+                    lumaSum *= 4
                     if (lumaSum < configuration.cameraMotionMinLuma) {
                         cameraCallback?.onTooDark()
                     } else if (motionDet.detect(luma, width, height)) {
@@ -579,7 +624,7 @@ constructor(private val context: Context) {
     }
 
     companion object {
-        private const val SCREEN_OFF_MOTION_INTERVAL_MS = 750L
+        private const val SCREEN_OFF_MOTION_INTERVAL_MS = 1000L
         private const val SCREEN_OFF_FACE_INTERVAL_MS = 1000L
     }
 }

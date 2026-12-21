@@ -886,6 +886,7 @@
         <div class="check-grid" style="margin-top:0;">
           <label class="check-item"><input type="checkbox" id="chkCamEnabled"> <span data-i18n="chkCamEnabled">Enable Camera</span></label>
           <label class="check-item"><input type="checkbox" id="chkCamQr"> <span data-i18n="chkCamQr">QR Code Reader</span></label>
+          <label class="check-item"><input type="checkbox" id="chkCamLegacy"> <span data-i18n="chkCamLegacy">Legacy Camera1 Engine (HyperOS/MIUI standby compat)</span></label>
         </div>
 
         <div class="row">
@@ -1248,6 +1249,7 @@ const I18N = {
     lblMjpegUrls: 'MJPEG Stream & Snapshot URLs',
     chkCamEnabled: 'Enable Camera',
     chkCamQr: 'QR Code Reader',
+    chkCamLegacy: 'Legacy Camera1 Engine (HyperOS/MIUI standby compat)',
     lblCamId: 'Camera (ID)',
     lblCamRotate: 'Image rotation',
     rot0: '0° (Normal)',
@@ -1520,6 +1522,7 @@ const I18N = {
     lblMjpegUrls: 'URL Stream MJPEG & Snapshot',
     chkCamEnabled: 'Abilita Fotocamera',
     chkCamQr: 'Lettore QR Code',
+    chkCamLegacy: 'Motore Camera1 classico (compatibilità standby HyperOS/MIUI)',
     lblCamId: 'Fotocamera (ID)',
     lblCamRotate: 'Rotazione immagine',
     rot0: '0° (Normale)',
@@ -2295,6 +2298,8 @@ async function loadSettings() {
     // Camera / Motion / Face / QR
     document.getElementById('chkCamEnabled').checked = !!st.cameraEnabled;
     document.getElementById('chkCamQr').checked = !!st.cameraQRCodeEnabled;
+    const chkLegacy = document.getElementById('chkCamLegacy');
+    if (chkLegacy) chkLegacy.checked = !!st.useLegacyCamera;
     const camSel = document.getElementById('setCamId');
     if (Array.isArray(st.availableCameras) && st.availableCameras.length > 0) {
       camSel.innerHTML = st.availableCameras
@@ -2391,6 +2396,7 @@ async function saveSettings() {
     cameraFaceRotation: document.getElementById('chkFaceRot').checked,
     cameraFaceSize: parseInt(document.getElementById('setFaceSize').value, 10) || 0,
     cameraQRCodeEnabled: document.getElementById('chkCamQr').checked,
+    useLegacyCamera: !!(document.getElementById('chkCamLegacy') && document.getElementById('chkCamLegacy').checked),
 
     sensorsEnabled: document.getElementById('chkSensorsEnabled').checked,
     mqttSensorFrequency: parseInt(document.getElementById('setSensorFreq').value, 10) || 60,

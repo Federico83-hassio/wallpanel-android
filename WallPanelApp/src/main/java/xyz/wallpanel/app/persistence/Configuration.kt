@@ -190,6 +190,12 @@ constructor(private val context: Context, private val sharedPreferences: SharedP
             sharedPreferences.edit().putBoolean(context.getString(R.string.key_setting_camera_qrcodeenabled), value).apply()
         }
 
+    var useLegacyCamera: Boolean
+        get() = sharedPreferences.getBoolean("setting_camera_legacy_engine", false)
+        set(value) {
+            sharedPreferences.edit().putBoolean("setting_camera_legacy_engine", value).apply()
+        }
+
     var motionResetTime: Int
         get() = try {
             getStringPref(R.string.key_setting_motion_clear, R.string.default_motion_clear).trim().toInt()
