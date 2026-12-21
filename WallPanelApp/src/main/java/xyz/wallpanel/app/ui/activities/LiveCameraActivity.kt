@@ -88,7 +88,15 @@ class LiveCameraActivity : DaggerAppCompatActivity() {
         // Check for the camera permission before accessing the camera.
         val rc = ActivityCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
         if (rc == PackageManager.PERMISSION_GRANTED) {
-            viewModel.setPreviewSurfaceProvider(binding.cameraXPreview.surfaceProvider)
+            if (configuration.useLegacyCamera) {
+                binding.cameraXPreview.visibility = android.view.View.GONE
+                binding.imageViewPreview.visibility = android.view.View.VISIBLE
+                viewModel.setPreviewSurfaceProvider(null)
+            } else {
+                binding.cameraXPreview.visibility = android.view.View.VISIBLE
+                binding.imageViewPreview.visibility = android.view.View.GONE
+                viewModel.setPreviewSurfaceProvider(binding.cameraXPreview.surfaceProvider)
+            }
             viewModel.startCameraPreview(cameraCallback, binding.imageViewPreview)
         } else {
             requestCameraPermission()

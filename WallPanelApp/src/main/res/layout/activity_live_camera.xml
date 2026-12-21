@@ -28,8 +28,8 @@
 
     <xyz.wallpanel.app.ui.views.CameraSourcePreview
         android:id="@+id/imageView_preview"
-        android:layout_width="1dp"
-        android:layout_height="1dp"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
         android:visibility="gone" />
 
 

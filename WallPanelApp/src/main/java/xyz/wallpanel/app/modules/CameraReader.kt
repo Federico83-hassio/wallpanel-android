@@ -228,12 +228,54 @@ constructor(private val context: Context) {
     }
 
     fun startCameraPreview(callback: CameraCallback, configuration: Configuration, preview: CameraSourcePreview?) {
-        Timber.d("startCameraPreview (CameraX headless fallback)")
+        if (configuration.useLegacyCamera) {
+            Timber.d("startCameraPreview (Legacy Camera1)")
+            useLegacyActive = true
+            running = false
+            sessionId++
+            mainHandler.removeCallbacksAndMessages(null)
+            mainHandler.post {
+                try {
+                    imageAnalysis?.clearAnalyzer()
+                    imageAnalysis = null
+                    previewUseCase = null
+                    cameraProvider?.unbindAll()
+                    lifecycleOwner?.moveToDestroyed()
+                    lifecycleOwner = null
+                } catch (_: Exception) {
+                }
+                releaseDetectors()
+                legacyReader.startCameraPreview(callback, configuration, preview)
+            }
+            return
+        }
+        Timber.d("startCameraPreview (CameraX)")
         startCamera(callback, configuration)
     }
 
     fun startCameraPreviewSolo(callback: CameraCallback, configuration: Configuration, preview: CameraSourcePreview?) {
-        Timber.d("startCameraPreviewSolo (CameraX headless fallback)")
+        if (configuration.useLegacyCamera) {
+            Timber.d("startCameraPreviewSolo (Legacy Camera1)")
+            useLegacyActive = true
+            running = false
+            sessionId++
+            mainHandler.removeCallbacksAndMessages(null)
+            mainHandler.post {
+                try {
+                    imageAnalysis?.clearAnalyzer()
+                    imageAnalysis = null
+                    previewUseCase = null
+                    cameraProvider?.unbindAll()
+                    lifecycleOwner?.moveToDestroyed()
+                    lifecycleOwner = null
+                } catch (_: Exception) {
+                }
+                releaseDetectors()
+                legacyReader.startCameraPreviewSolo(callback, configuration, preview)
+            }
+            return
+        }
+        Timber.d("startCameraPreviewSolo (CameraX)")
         startCamera(callback, configuration)
     }
 
