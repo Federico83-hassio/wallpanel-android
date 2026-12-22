@@ -157,7 +157,8 @@ class BrowserActivityNative : BaseBrowserActivity(), WebClientCallback {
                 override fun onNotificationActionUrl(url: String) {
                     loadWebViewUrl(url)
                 }
-            }
+            },
+            ignoreSSLErrors = configuration.ignoreSSLErrors
         )
     }
 

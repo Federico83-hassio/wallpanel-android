@@ -762,6 +762,17 @@
         </div>
       </div>
 
+      <div class="row">
+        <div class="field grow">
+          <label data-i18n="lblNtfImgUrl">Image / Snapshot URL (optional)</label>
+          <input type="url" id="ntfImageUrl" placeholder="https://192.168.1.x:8123/local/immagini/snapshot.jpg">
+        </div>
+        <div class="field grow">
+          <label data-i18n="lblNtfActEvent">MQTT Action Event (optional)</label>
+          <input type="text" id="ntfActionEvent" placeholder="e.g. APRI_CANCELLO_DA_NOTIFICA">
+        </div>
+      </div>
+
       <div class="row" style="justify-content: space-between; margin-top: 6px;">
         <div class="row">
           <label class="check-item" style="margin:0;"><input type="checkbox" id="ntfWake" checked> <span data-i18n="chkNtfWake">Wake screen</span></label>
@@ -1225,6 +1236,8 @@ const I18N = {
     lblNtfActLbl: 'Action button label (optional, e.g. Open Camera)',
     phOptional: 'Leave empty if unused',
     lblNtfActUrl: 'Action URL (optional)',
+    lblNtfImgUrl: 'Image / Snapshot URL (optional)',
+    lblNtfActEvent: 'MQTT Action Event (optional)',
     chkNtfWake: 'Wake screen',
     chkNtfSpeak: 'Read aloud (TTS)',
     btnSendPopup: 'Send Pop-up',
@@ -1502,6 +1515,8 @@ const I18N = {
     lblNtfActLbl: 'Pulsante azione (opzionale, es. Apri Telecamera)',
     phOptional: 'Lascia vuoto se non serve',
     lblNtfActUrl: 'URL azione (opzionale)',
+    lblNtfImgUrl: 'URL immagine / Snapshot (opzionale)',
+    lblNtfActEvent: 'Evento azione MQTT (opzionale)',
     chkNtfWake: 'Sveglia schermo',
     chkNtfSpeak: 'Leggi con TTS',
     btnSendPopup: 'Invia Pop-up',
@@ -1925,7 +1940,9 @@ function sendCustomNotify() {
     wake: document.getElementById('ntfWake').checked,
     speak: document.getElementById('ntfSpeak').checked,
     actionLabel: document.getElementById('ntfActionLabel').value.trim(),
-    actionUrl: document.getElementById('ntfActionUrl').value.trim()
+    actionUrl: document.getElementById('ntfActionUrl').value.trim(),
+    imageUrl: document.getElementById('ntfImageUrl').value.trim(),
+    actionEvent: document.getElementById('ntfActionEvent').value.trim()
   };
   sendNotifyPayload(payload);
 }
