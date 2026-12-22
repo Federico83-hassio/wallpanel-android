@@ -588,6 +588,7 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
             put("cameraFaceRotation", configuration.cameraFaceRotation)
             put("cameraQRCodeEnabled", configuration.cameraQRCodeEnabled)
             put("useLegacyCamera", configuration.useLegacyCamera)
+            put("cameraResolution", configuration.cameraResolution)
             put("availableCameras", getAvailableCamerasJson())
 
             // Additional Settings: Sensors
@@ -853,6 +854,10 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
             }
             if (body.has("useLegacyCamera")) {
                 configuration.useLegacyCamera = body.getBoolean("useLegacyCamera")
+                cameraChanged = true
+            }
+            if (body.has("cameraResolution")) {
+                configuration.cameraResolution = body.optString("cameraResolution", "640x480")
                 cameraChanged = true
             }
 

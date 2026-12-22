@@ -196,6 +196,17 @@ constructor(private val context: Context, private val sharedPreferences: SharedP
             sharedPreferences.edit().putBoolean("setting_camera_legacy_engine", value).apply()
         }
 
+    var cameraResolution: String
+        get() = sharedPreferences.getString("setting_camera_resolution", "640x480") ?: "640x480"
+        set(value) {
+            val normalized = when (value.trim().lowercase()) {
+                "320x240" -> "320x240"
+                "1280x720" -> "1280x720"
+                else -> "640x480"
+            }
+            sharedPreferences.edit().putString("setting_camera_resolution", normalized).apply()
+        }
+
     var motionResetTime: Int
         get() = try {
             getStringPref(R.string.key_setting_motion_clear, R.string.default_motion_clear).trim().toInt()

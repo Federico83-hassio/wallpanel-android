@@ -910,6 +910,14 @@
               <option value="-180">-180°</option>
             </select>
           </div>
+          <div class="field" style="flex:0 1 190px;">
+            <label data-i18n="lblCamRes">Resolution</label>
+            <select id="setCamRes">
+              <option value="320x240" data-i18n="res320">320×240 (Low CPU)</option>
+              <option value="640x480" data-i18n="res640">640×480 (Balanced)</option>
+              <option value="1280x720" data-i18n="res1280">1280×720 (HD)</option>
+            </select>
+          </div>
         </div>
 
         <div class="sub-title" data-i18n="subMotion">Motion Detection</div>
@@ -1252,6 +1260,10 @@ const I18N = {
     chkCamLegacy: 'Legacy Camera1 Engine (HyperOS/MIUI standby compat)',
     lblCamId: 'Camera (ID)',
     lblCamRotate: 'Image rotation',
+    lblCamRes: 'Resolution',
+    res320: '320×240 (Low CPU)',
+    res640: '640×480 (Balanced)',
+    res1280: '1280×720 (HD)',
     rot0: '0° (Normal)',
     subMotion: 'Motion Detection',
     chkMotionEnabled: 'Enable Motion',
@@ -1525,6 +1537,10 @@ const I18N = {
     chkCamLegacy: 'Motore Camera1 classico (compatibilità standby HyperOS/MIUI)',
     lblCamId: 'Fotocamera (ID)',
     lblCamRotate: 'Rotazione immagine',
+    lblCamRes: 'Risoluzione',
+    res320: '320×240 (CPU minima)',
+    res640: '640×480 (Bilanciata)',
+    res1280: '1280×720 (HD)',
     rot0: '0° (Normale)',
     subMotion: 'Rilevamento Movimento',
     chkMotionEnabled: 'Abilita Movimento',
@@ -2309,6 +2325,8 @@ async function loadSettings() {
     camSel.value = String(st.cameraId ?? 0);
     document.getElementById('setCamFps').value = Math.round(st.cameraFPS || 15);
     document.getElementById('setCamRotate').value = String(Math.round(st.cameraRotate || 0));
+    const resEl = document.getElementById('setCamRes');
+    if (resEl) resEl.value = st.cameraResolution || '640x480';
     document.getElementById('chkMotionEnabled').checked = !!st.cameraMotionEnabled;
     document.getElementById('chkMotionWake').checked = !!st.cameraMotionWake;
     document.getElementById('chkMotionBright').checked = !!st.cameraMotionBright;
@@ -2385,6 +2403,7 @@ async function saveSettings() {
     cameraId: parseInt(document.getElementById('setCamId').value, 10) || 0,
     cameraFPS: parseFloat(document.getElementById('setCamFps').value) || 15,
     cameraRotate: parseFloat(document.getElementById('setCamRotate').value) || 0,
+    cameraResolution: (document.getElementById('setCamRes') && document.getElementById('setCamRes').value) || '640x480',
     cameraMotionEnabled: document.getElementById('chkMotionEnabled').checked,
     cameraMotionWake: document.getElementById('chkMotionWake').checked,
     cameraMotionBright: document.getElementById('chkMotionBright').checked,

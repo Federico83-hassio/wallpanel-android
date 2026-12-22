@@ -342,10 +342,15 @@ constructor(private val context: Context) {
                 cameraProvider = provider
 
                 val selector = resolveCameraSelector(provider, configuration.cameraId)
+                val targetAnalysisSize = when (configuration.cameraResolution.trim().lowercase()) {
+                    "320x240" -> Size(320, 240)
+                    "1280x720" -> Size(1280, 720)
+                    else -> Size(640, 480)
+                }
                 val analysisResolutionSelector = ResolutionSelector.Builder()
                     .setResolutionStrategy(
                         ResolutionStrategy(
-                            Size(640, 480),
+                            targetAnalysisSize,
                             ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER
                         )
                     )
