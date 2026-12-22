@@ -1519,7 +1519,7 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
             if (frame != null && frame.isNotEmpty()) {
                 response.headers.set("Cache-Control", "no-cache, no-store, must-revalidate")
                 response.code(200)
-                response.send("image/jpeg", frame)
+                response.send("image/jpeg", frame.copyOf())
             } else {
                 response.code(503)
                 response.send("text/plain; charset=utf-8", "No camera frame available yet")
@@ -1538,7 +1538,7 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
                 val bb = ByteBufferList()
                 bb.add(ByteBuffer.wrap("--jpgboundary\r\nContent-Type: image/jpeg\r\n".toByteArray()))
                 bb.add(ByteBuffer.wrap(("Content-Length: " + jpeg.size + "\r\n\r\n").toByteArray()))
-                bb.add(ByteBuffer.wrap(jpeg))
+                bb.add(ByteBuffer.wrap(jpeg.copyOf()))
                 bb.add(ByteBuffer.wrap("\r\n".toByteArray()))
                 socket.write(bb)
             } catch (e: Exception) {
@@ -1560,7 +1560,7 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
                     jpegObserverAttached = true
                     reader.getJpeg().observe(this, Observer { jpeg ->
                         if (jpeg != null && jpeg.isNotEmpty()) {
-                            latestJpegFrame = jpeg
+                            latestJpegFrame = jpeg.copyOf()
                             for (s in mJpegSockets) {
                                 if (s.isOpen) {
                                     writeMjpegFrame(s, jpeg)
