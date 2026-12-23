@@ -41,7 +41,7 @@ android {
         minSdk 26
         targetSdk 34
         versionCode versionMajor * 10000 + versionMinor * 1000 + versionPatch * 100 + versionBuild
-        versionName "${versionMajor}.${versionMinor}.${versionPatch}${versionSuffix}"
+        versionName versionSuffix ? "${versionMajor}.${versionMinor}.${versionBuild}${versionSuffix}" : "${versionMajor}.${versionMinor}.${versionPatch}"
         vectorDrawables.useSupportLibrary = true
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
