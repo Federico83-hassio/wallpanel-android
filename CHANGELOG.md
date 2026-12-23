@@ -4,15 +4,32 @@ Every release APK is archived in `releases/` as `WallPanel-v<versionName>-<versi
 
 ---
 
-## v0.20.0-beta (`versionCode: 20001`) — LOCAL TEST BUILD (not published)
+## v0.20.0 (`versionCode: 20016`) — 2026-12-23
+**APK:** `releases/WallPanel-v0.20.0-20016.apk`
 
-### New Camera Engine
-- **AndroidX CameraX 1.4.1 (`CameraReader.kt`, `build.gradle`)**:
-  - Replaced deprecated `Camera1` + `play-services-vision` `CameraSource` pipeline with modern **CameraX `ImageAnalysis`** (`STRATEGY_KEEP_ONLY_LATEST`, `640×480` target resolution) using an internal `LifecycleOwner`.
-  - **Direct Y-plane motion detection:** reads luminance directly from `ImageProxy.planes[0]` without full NV21→RGB conversion, reducing standby CPU usage even further.
-  - **Screen-off throttling:** analyzes motion every `350ms` (~3 checks/sec) when the screen is off, and respects user `cameraFPS` when awake.
-  - **On-demand MJPEG encoding:** converts `YUV_420_888` → `NV21` → `YuvImage` → JPEG **only** when `/camera/stream` has active clients or `/camera/snapshot` requests a frame, with automatic `imageInfo.rotationDegrees + cameraRotate`.
-  - Keeps optional `FaceDetector` / `BarcodeDetector` compatibility (fed from CameraX frames only when explicitly enabled).
+### New Camera Engine & Reliability
+- **AndroidX CameraX 1.4.1 (`CameraReader.kt`, `LiveCameraActivity.kt`, `build.gradle`)**:
+  - Replaced legacy `Camera1` + `play-services-vision` `CameraSource` default pipeline with **CameraX `ImageAnalysis`** (`STRATEGY_KEEP_ONLY_LATEST`) and live `PreviewView` in *Camera Test*.
+  - Hardware FPS cap via `Camera2Interop.Extender` (picks the lowest supported sensor FPS range), reusable Y-plane luma buffer, and sub-sampled luminance check for lower CPU usage.
+  - **Live resolution selector (`cameraResolution`):** switch between `320x240` (Low CPU), `640x480` (Balanced, default), and `1280x720` (HD) straight from *Settings → Camera* or `POST /api/settings` with hot-reload.
+  - **Optional Legacy Camera1 toggle (`useLegacyCamera`):** switchable in *Settings → Camera* (`LegacyCamera1Reader.kt`) with matching `CameraSourcePreview` support.
+  - *Note:* CameraX automatically handles sensor rotation (`cameraRotate: 0` is recommended instead of `-180` used by legacy Camera1).
+- **Critical MJPEG / Snapshot Buffer-Reuse Fix (`WallPanelService.kt`)**:
+  - Fixed `AndroidAsync` reclaiming and overwriting `latestJpegFrame` with incoming HTTP request buffers by using `copyOf()` on frame storage and writes.
+
+### Pop-up Notifications, Screensaver & Diagnostics
+- **Snapshot Image & MQTT Action Buttons in Pop-ups (`PopupNotificationManager.kt`, `item_popup_notification.xml`, `remote_panel.html`)**:
+  - Added `imageUrl` (alias `image`) with async download, `inSampleSize` downscaling (`<= 1280px`), rounded corners, and self-signed HTTPS support following `ignoreSSLErrors`.
+  - Added `actionEvent` and optional second emerald button (`action2Label` / `action2Event`) publishing to `<baseTopic>event/notify`.
+- **Native 2-Stage Screensaver Deep Dim (`ScreenUtils.kt`, `BaseBrowserActivity.kt`, `Configuration.kt`, `remote_panel.html`)**:
+  - Added `screenSaverDeepDimMinutes` (`0` = off) to drop brightness to ~1% (`2/255`) after N continuous minutes in screensaver without overwriting the saved normal brightness.
+  - Updating `screenSaverDimValue` via `/api/settings` now immediately recalculates `screenScreenSaverBrightness`.
+- **Remote Exit History (`WallPanelService.kt`, `remote_panel.html`)**:
+  - Added `GET /api/exit-info` (`ActivityManager.getHistoricalProcessExitReasons`, Android 11+) and a collapsible **Process Exit History** card in *System & OTA* with zero background CPU.
+- **WebView Screen-Off Pause & Default Home (`BrowserActivityNative.kt`, `donottranslate.xml`)**:
+  - Calls `webView.onPause()` / `onResume()` with Activity lifecycle to cut background dashboard CPU while screen is off.
+  - Updated default launch URL for fresh installs to `https://github.com/Federico83-hassio/wallpanel-android`.
+  - Beta builds now include `versionBuild` in `versionName` (e.g. `0.20.16-beta`) while stable releases keep clean semver (`0.20.0`).
 
 ---
 
