@@ -157,7 +157,8 @@ class BrowserActivityNative : BaseBrowserActivity(), WebClientCallback {
                 override fun onNotificationActionUrl(url: String) {
                     loadWebViewUrl(url)
                 }
-            }
+            },
+            ignoreSSLErrors = configuration.ignoreSSLErrors
         )
     }
 
@@ -390,9 +391,19 @@ class BrowserActivityNative : BaseBrowserActivity(), WebClientCallback {
 
     override fun onResume() {
         super.onResume()
+        if (::webView.isInitialized) {
+            webView.onResume()
+        }
         if (!specialPermPromptDeferred) {
             reconnectionHandler.postDelayed({ checkGuidedSpecialPermissions() }, 1500L)
         }
+    }
+
+    override fun onPause() {
+        if (::webView.isInitialized) {
+            webView.onPause()
+        }
+        super.onPause()
     }
 
     private fun checkGuidedSpecialPermissions() {

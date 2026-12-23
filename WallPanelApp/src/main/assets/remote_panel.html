@@ -762,6 +762,17 @@
         </div>
       </div>
 
+      <div class="row">
+        <div class="field grow">
+          <label data-i18n="lblNtfImgUrl">Image / Snapshot URL (optional)</label>
+          <input type="url" id="ntfImageUrl" placeholder="https://192.168.1.x:8123/local/immagini/snapshot.jpg">
+        </div>
+        <div class="field grow">
+          <label data-i18n="lblNtfActEvent">MQTT Action Event (optional)</label>
+          <input type="text" id="ntfActionEvent" placeholder="e.g. APRI_CANCELLO_DA_NOTIFICA">
+        </div>
+      </div>
+
       <div class="row" style="justify-content: space-between; margin-top: 6px;">
         <div class="row">
           <label class="check-item" style="margin:0;"><input type="checkbox" id="ntfWake" checked> <span data-i18n="chkNtfWake">Wake screen</span></label>
@@ -886,6 +897,7 @@
         <div class="check-grid" style="margin-top:0;">
           <label class="check-item"><input type="checkbox" id="chkCamEnabled"> <span data-i18n="chkCamEnabled">Enable Camera</span></label>
           <label class="check-item"><input type="checkbox" id="chkCamQr"> <span data-i18n="chkCamQr">QR Code Reader</span></label>
+          <label class="check-item"><input type="checkbox" id="chkCamLegacy"> <span data-i18n="chkCamLegacy">Legacy Camera1 Engine (HyperOS/MIUI standby compat)</span></label>
         </div>
 
         <div class="row">
@@ -907,6 +919,14 @@
               <option value="-90">-90°</option>
               <option value="90">90°</option>
               <option value="-180">-180°</option>
+            </select>
+          </div>
+          <div class="field" style="flex:0 1 190px;">
+            <label data-i18n="lblCamRes">Resolution</label>
+            <select id="setCamRes">
+              <option value="320x240" data-i18n="res320">320×240 (Low CPU)</option>
+              <option value="640x480" data-i18n="res640">640×480 (Balanced)</option>
+              <option value="1280x720" data-i18n="res1280">1280×720 (HD)</option>
             </select>
           </div>
         </div>
@@ -975,6 +995,10 @@
           <div class="field grow">
             <label data-i18n="lblDimVal">Screensaver brightness dim (%)</label>
             <input type="number" id="setDimValue" min="0" max="99" value="25">
+          </div>
+          <div class="field grow">
+            <label data-i18n="lblDeepDimMin">Deep dim (1%) after (min, 0=off)</label>
+            <input type="number" id="setDeepDimMin" min="0" max="1440" value="0">
           </div>
           <div class="field grow">
             <label data-i18n="lblImgRot">Wallpaper rotation interval (minutes)</label>
@@ -1070,6 +1094,15 @@
         <input type="url" id="otaUrlInput" class="grow" data-i18n-placeholder="phOtaUrl" placeholder="Or direct URL to an .apk file (e.g. http://192.168.1.x:8000/WallPanel.apk)">
         <button onclick="installOtaUrl()" data-i18n="btnOtaUrl">Install from URL</button>
       </div>
+
+      <details id="exitInfoDetails" ontoggle="if(this.open) loadExitInfo()">
+        <summary data-i18n="sumExitInfo">Process Exit History (Crash &amp; Kill Diagnostics)</summary>
+        <div class="row" style="margin:8px 0; justify-content:space-between;">
+          <span style="font-size:0.8rem; color:var(--muted);" data-i18n="descExitInfo">Zero background CPU — reads Android exit-info only when opened (Android 11+).</span>
+          <button onclick="loadExitInfo()" data-i18n="btnRefreshExitInfo">Refresh</button>
+        </div>
+        <div id="exitInfoList" style="font-size:0.8rem; color:var(--muted);">—</div>
+      </details>
 
       <details>
         <summary data-i18n="sumDeviceOwner">How to enable Device Owner (one-time via USB ADB, no root required)</summary>
@@ -1207,6 +1240,8 @@ const I18N = {
     lblNtfActLbl: 'Action button label (optional, e.g. Open Camera)',
     phOptional: 'Leave empty if unused',
     lblNtfActUrl: 'Action URL (optional)',
+    lblNtfImgUrl: 'Image / Snapshot URL (optional)',
+    lblNtfActEvent: 'MQTT Action Event (optional)',
     chkNtfWake: 'Wake screen',
     chkNtfSpeak: 'Read aloud (TTS)',
     btnSendPopup: 'Send Pop-up',
@@ -1239,8 +1274,13 @@ const I18N = {
     lblMjpegUrls: 'MJPEG Stream & Snapshot URLs',
     chkCamEnabled: 'Enable Camera',
     chkCamQr: 'QR Code Reader',
+    chkCamLegacy: 'Legacy Camera1 Engine (HyperOS/MIUI standby compat)',
     lblCamId: 'Camera (ID)',
     lblCamRotate: 'Image rotation',
+    lblCamRes: 'Resolution',
+    res320: '320×240 (Low CPU)',
+    res640: '640×480 (Balanced)',
+    res1280: '1280×720 (HD)',
     rot0: '0° (Normal)',
     subMotion: 'Motion Detection',
     chkMotionEnabled: 'Enable Motion',
@@ -1259,6 +1299,7 @@ const I18N = {
     lblDetectedSensors: 'Detected sensors on this device',
     lblInactivity: 'Screensaver inactivity timeout (seconds)',
     lblDimVal: 'Screensaver brightness dim (%)',
+    lblDeepDimMin: 'Deep dim (1%) after (min, 0=off)',
     lblImgRot: 'Wallpaper rotation interval (minutes)',
     lblWebSaverUrl: 'Web Screensaver URL (if enabled)',
     chkClockSaver: 'Clock Screensaver',
@@ -1317,6 +1358,11 @@ const I18N = {
     uploading: 'Uploading',
     phOtaUrl: 'Or direct URL to an .apk file (e.g. http://192.168.1.x:8000/WallPanel.apk)',
     btnOtaUrl: 'Install from URL',
+    sumExitInfo: 'Process Exit History (Crash & Kill Diagnostics)',
+    descExitInfo: 'Zero background CPU — reads Android exit-info only when opened (Android 11+).',
+    btnRefreshExitInfo: 'Refresh',
+    exitUnsupported: 'Not supported on this Android version (requires Android 11+).',
+    exitEmpty: 'No historical exit entries found.',
     sumDeviceOwner: 'How to enable Device Owner (one-time via USB ADB, no root required)',
     descDeviceOwner: 'On Android, temporarily remove user accounts (Google / vendor accounts) before running the command (you can re-add them right after), enable USB Debugging, then run from your computer:',
     sumApiRef: 'REST API & Home Assistant Quick Reference',
@@ -1474,6 +1520,8 @@ const I18N = {
     lblNtfActLbl: 'Pulsante azione (opzionale, es. Apri Telecamera)',
     phOptional: 'Lascia vuoto se non serve',
     lblNtfActUrl: 'URL azione (opzionale)',
+    lblNtfImgUrl: 'URL immagine / Snapshot (opzionale)',
+    lblNtfActEvent: 'Evento azione MQTT (opzionale)',
     chkNtfWake: 'Sveglia schermo',
     chkNtfSpeak: 'Leggi con TTS',
     btnSendPopup: 'Invia Pop-up',
@@ -1506,8 +1554,13 @@ const I18N = {
     lblMjpegUrls: 'URL Stream MJPEG & Snapshot',
     chkCamEnabled: 'Abilita Fotocamera',
     chkCamQr: 'Lettore QR Code',
+    chkCamLegacy: 'Motore Camera1 classico (compatibilità standby HyperOS/MIUI)',
     lblCamId: 'Fotocamera (ID)',
     lblCamRotate: 'Rotazione immagine',
+    lblCamRes: 'Risoluzione',
+    res320: '320×240 (CPU minima)',
+    res640: '640×480 (Bilanciata)',
+    res1280: '1280×720 (HD)',
     rot0: '0° (Normale)',
     subMotion: 'Rilevamento Movimento',
     chkMotionEnabled: 'Abilita Movimento',
@@ -1526,6 +1579,7 @@ const I18N = {
     lblDetectedSensors: 'Sensori rilevati su questo dispositivo',
     lblInactivity: 'Timeout inattività screensaver (secondi)',
     lblDimVal: 'Riduzione luminosità screensaver (%)',
+    lblDeepDimMin: 'Dim profondo (1%) dopo (min, 0=off)',
     lblImgRot: 'Rotazione sfondo screensaver (minuti)',
     lblWebSaverUrl: 'URL Screensaver Web (se attivo)',
     chkClockSaver: 'Screensaver Orologio',
@@ -1584,6 +1638,11 @@ const I18N = {
     uploading: 'Caricamento',
     phOtaUrl: 'Oppure URL diretto a un file .apk (es. http://192.168.1.x:8000/WallPanel.apk)',
     btnOtaUrl: 'Installa da URL',
+    sumExitInfo: 'Cronologia arresti app (Diagnostica crash e kill)',
+    descExitInfo: 'Zero CPU in background — legge exit-info solo quando apri questa sezione (Android 11+).',
+    btnRefreshExitInfo: 'Aggiorna',
+    exitUnsupported: 'Non supportato su questa versione di Android (serve Android 11+).',
+    exitEmpty: 'Nessun arresto registrato nello storico.',
     sumDeviceOwner: 'Come attivare Device Owner (1 sola volta via cavo USB, senza root)',
     descDeviceOwner: 'Su Android, rimuovi temporaneamente gli account utente (Google / produttore) prima di lanciare il comando (potrai riaggiungerli subito dopo), abilita Debug USB, poi esegui dal PC:',
     sumApiRef: 'Riferimento rapido API REST & Home Assistant',
@@ -1887,7 +1946,9 @@ function sendCustomNotify() {
     wake: document.getElementById('ntfWake').checked,
     speak: document.getElementById('ntfSpeak').checked,
     actionLabel: document.getElementById('ntfActionLabel').value.trim(),
-    actionUrl: document.getElementById('ntfActionUrl').value.trim()
+    actionUrl: document.getElementById('ntfActionUrl').value.trim(),
+    imageUrl: document.getElementById('ntfImageUrl').value.trim(),
+    actionEvent: document.getElementById('ntfActionEvent').value.trim()
   };
   sendNotifyPayload(payload);
 }
@@ -2276,6 +2337,8 @@ async function loadSettings() {
     // Camera / Motion / Face / QR
     document.getElementById('chkCamEnabled').checked = !!st.cameraEnabled;
     document.getElementById('chkCamQr').checked = !!st.cameraQRCodeEnabled;
+    const chkLegacy = document.getElementById('chkCamLegacy');
+    if (chkLegacy) chkLegacy.checked = !!st.useLegacyCamera;
     const camSel = document.getElementById('setCamId');
     if (Array.isArray(st.availableCameras) && st.availableCameras.length > 0) {
       camSel.innerHTML = st.availableCameras
@@ -2285,6 +2348,8 @@ async function loadSettings() {
     camSel.value = String(st.cameraId ?? 0);
     document.getElementById('setCamFps').value = Math.round(st.cameraFPS || 15);
     document.getElementById('setCamRotate').value = String(Math.round(st.cameraRotate || 0));
+    const resEl = document.getElementById('setCamRes');
+    if (resEl) resEl.value = st.cameraResolution || '640x480';
     document.getElementById('chkMotionEnabled').checked = !!st.cameraMotionEnabled;
     document.getElementById('chkMotionWake').checked = !!st.cameraMotionWake;
     document.getElementById('chkMotionBright').checked = !!st.cameraMotionBright;
@@ -2310,6 +2375,8 @@ async function loadSettings() {
     // Screen & Screensaver
     document.getElementById('setInactivitySec').value = Math.round((st.inactivityTime || 30000) / 1000);
     document.getElementById('setDimValue').value = st.screenSaverDimValue ?? 25;
+    const ddEl = document.getElementById('setDeepDimMin');
+    if (ddEl) ddEl.value = st.screenSaverDeepDimMinutes ?? 0;
     document.getElementById('setImgRotation').value = st.imageRotation ?? 15;
     document.getElementById('setWebScreensaverUrl').value = st.webScreenSaverUrl || '';
     document.getElementById('chkClockSaver').checked = !!st.hasClockScreenSaver;
@@ -2361,6 +2428,7 @@ async function saveSettings() {
     cameraId: parseInt(document.getElementById('setCamId').value, 10) || 0,
     cameraFPS: parseFloat(document.getElementById('setCamFps').value) || 15,
     cameraRotate: parseFloat(document.getElementById('setCamRotate').value) || 0,
+    cameraResolution: (document.getElementById('setCamRes') && document.getElementById('setCamRes').value) || '640x480',
     cameraMotionEnabled: document.getElementById('chkMotionEnabled').checked,
     cameraMotionWake: document.getElementById('chkMotionWake').checked,
     cameraMotionBright: document.getElementById('chkMotionBright').checked,
@@ -2372,12 +2440,14 @@ async function saveSettings() {
     cameraFaceRotation: document.getElementById('chkFaceRot').checked,
     cameraFaceSize: parseInt(document.getElementById('setFaceSize').value, 10) || 0,
     cameraQRCodeEnabled: document.getElementById('chkCamQr').checked,
+    useLegacyCamera: !!(document.getElementById('chkCamLegacy') && document.getElementById('chkCamLegacy').checked),
 
     sensorsEnabled: document.getElementById('chkSensorsEnabled').checked,
     mqttSensorFrequency: parseInt(document.getElementById('setSensorFreq').value, 10) || 60,
 
     inactivityTime: sec * 1000,
     screenSaverDimValue: Math.max(0, Math.min(99, parseInt(document.getElementById('setDimValue').value, 10) || 0)),
+    screenSaverDeepDimMinutes: Math.max(0, Math.min(1440, parseInt((document.getElementById('setDeepDimMin') && document.getElementById('setDeepDimMin').value) || '0', 10) || 0)),
     imageRotation: Math.max(1, parseInt(document.getElementById('setImgRotation').value, 10) || 15),
     webScreenSaverUrl: document.getElementById('setWebScreensaverUrl').value.trim(),
     hasClockScreenSaver: document.getElementById('chkClockSaver').checked,
@@ -2498,6 +2568,37 @@ curl -X POST ${base}/api/system/restart-app
 # Silent OTA APK upload from computer
 curl -X POST ${base}/api/ota/upload -H "Content-Type: application/octet-stream" \\
   --data-binary @WallPanel.apk`;
+  }
+}
+
+async function loadExitInfo() {
+  const el = document.getElementById('exitInfoList');
+  if (!el) return;
+  el.textContent = '...';
+  try {
+    const r = await fetch('/api/exit-info');
+    const data = await r.json();
+    if (!data.supported) {
+      el.textContent = t('exitUnsupported');
+      return;
+    }
+    const items = (data.items || []).filter(i => i.process === 'xyz.wallpanel.app' || !i.process.includes('sandboxed_process'));
+    if (!items.length) {
+      el.textContent = t('exitEmpty');
+      return;
+    }
+    el.innerHTML = items.map(it => {
+      const desc = it.description ? ` — ${it.description}` : '';
+      const bad = /CRASH|ANR|LOW_MEMORY|EXCESSIVE/i.test(it.reason) || /ScreenOffCPU|OneKeyClean/i.test(it.description || '');
+      const col = bad ? 'var(--amber)' : 'var(--muted)';
+      return `<div style="padding:6px 8px; margin-bottom:4px; border:1px solid var(--border); border-radius:8px; background:rgba(15,23,42,0.5);">
+        <strong style="color:${col};">${it.timestamp}</strong> &middot; <span style="color:var(--text);">${it.reason}</span>
+        <span style="color:var(--muted);"> (RSS ${it.rssMb} MB)</span>
+        <div style="color:var(--muted); margin-top:2px; word-break:break-word;">${desc || '—'}</div>
+      </div>`;
+    }).join('');
+  } catch (e) {
+    el.textContent = 'Error: ' + e.message;
   }
 }
 

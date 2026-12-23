@@ -527,6 +527,7 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
             put("browserUserAgent", configuration.browserUserAgent)
             put("inactivityTime", configuration.inactivityTime)
             put("screenSaverDimValue", configuration.screenSaverDimValue)
+            put("screenSaverDeepDimMinutes", configuration.screenSaverDeepDimMinutes)
             put("imageRotation", configuration.imageRotation)
             put("fullScreen", configuration.fullScreen)
             put("useDarkTheme", configuration.useDarkTheme)
@@ -587,6 +588,8 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
             put("cameraFaceSize", configuration.cameraFaceSize)
             put("cameraFaceRotation", configuration.cameraFaceRotation)
             put("cameraQRCodeEnabled", configuration.cameraQRCodeEnabled)
+            put("useLegacyCamera", configuration.useLegacyCamera)
+            put("cameraResolution", configuration.cameraResolution)
             put("availableCameras", getAvailableCamerasJson())
 
             // Additional Settings: Sensors
@@ -619,7 +622,15 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
                 if (ms >= 5000L) configuration.inactivityTime = ms
             }
             if (body.has("screenSaverDimValue")) {
-                configuration.screenSaverDimValue = body.optInt("screenSaverDimValue", configuration.screenSaverDimValue).coerceIn(0, 99)
+                val dim = body.optInt("screenSaverDimValue", configuration.screenSaverDimValue).coerceIn(0, 99)
+                configuration.screenSaverDimValue = dim
+                val b = configuration.screenBrightness
+                if (b in 1..255) {
+                    configuration.screenScreenSaverBrightness = if (dim > 0) (b - b * dim / 100).coerceAtLeast(1) else b
+                }
+            }
+            if (body.has("screenSaverDeepDimMinutes")) {
+                configuration.screenSaverDeepDimMinutes = body.optInt("screenSaverDeepDimMinutes", configuration.screenSaverDeepDimMinutes).coerceIn(0, 1440)
             }
             if (body.has("imageRotation")) {
                 configuration.imageRotation = body.optInt("imageRotation", configuration.imageRotation).coerceIn(1, 1440)
@@ -848,6 +859,14 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
             }
             if (body.has("cameraQRCodeEnabled")) {
                 configuration.cameraQRCodeEnabled = body.getBoolean("cameraQRCodeEnabled")
+                cameraChanged = true
+            }
+            if (body.has("useLegacyCamera")) {
+                configuration.useLegacyCamera = body.getBoolean("useLegacyCamera")
+                cameraChanged = true
+            }
+            if (body.has("cameraResolution")) {
+                configuration.cameraResolution = body.optString("cameraResolution", "640x480")
                 cameraChanged = true
             }
 
@@ -1353,6 +1372,57 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
             sendJson(response, JSONObject().put("result", ok).put("message", msg), if (ok) 200 else 500)
         }
 
+        server.addAction("GET", "/api/exit-info") { _, response ->
+            Timber.i("GET Arrived (/api/exit-info)")
+            val out = JSONObject()
+            val items = JSONArray()
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                out.put("supported", true)
+                try {
+                    val am = getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+                    val sdf = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.getDefault())
+                    val reasons = am.getHistoricalProcessExitReasons(packageName, 0, 20)
+                    for (info in reasons) {
+                        val reasonName = when (info.reason) {
+                            android.app.ApplicationExitInfo.REASON_EXIT_SELF -> "EXIT_SELF"
+                            android.app.ApplicationExitInfo.REASON_SIGNALED -> "SIGNALED"
+                            android.app.ApplicationExitInfo.REASON_LOW_MEMORY -> "LOW_MEMORY"
+                            android.app.ApplicationExitInfo.REASON_CRASH -> "CRASH"
+                            android.app.ApplicationExitInfo.REASON_CRASH_NATIVE -> "CRASH_NATIVE"
+                            android.app.ApplicationExitInfo.REASON_ANR -> "ANR"
+                            android.app.ApplicationExitInfo.REASON_INITIALIZATION_FAILURE -> "INIT_FAILURE"
+                            android.app.ApplicationExitInfo.REASON_PERMISSION_CHANGE -> "PERMISSION_CHANGE"
+                            android.app.ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE -> "EXCESSIVE_RESOURCE"
+                            android.app.ApplicationExitInfo.REASON_USER_REQUESTED -> "USER_REQUESTED"
+                            android.app.ApplicationExitInfo.REASON_USER_STOPPED -> "USER_STOPPED"
+                            android.app.ApplicationExitInfo.REASON_DEPENDENCY_DIED -> "DEPENDENCY_DIED"
+                            android.app.ApplicationExitInfo.REASON_OTHER -> "OTHER_SYSTEM_KILL"
+                            else -> "UNKNOWN(${info.reason})"
+                        }
+                        items.put(JSONObject().apply {
+                            put("timestamp", sdf.format(java.util.Date(info.timestamp)))
+                            put("epochMs", info.timestamp)
+                            put("pid", info.pid)
+                            put("process", info.processName ?: "")
+                            put("reasonCode", info.reason)
+                            put("reason", reasonName)
+                            put("description", info.description ?: "")
+                            put("importance", info.importance)
+                            put("pssMb", (info.pss / 1024L))
+                            put("rssMb", (info.rss / 1024L))
+                        })
+                    }
+                } catch (e: Exception) {
+                    Timber.w(e, "Failed to read historical process exit reasons")
+                    out.put("error", e.message ?: "unknown error")
+                }
+            } else {
+                out.put("supported", false)
+            }
+            out.put("items", items)
+            sendJson(response, out)
+        }
+
         server.addAction("GET", "/api/ota/check") { _, response ->
             Timber.i("GET Arrived (/api/ota/check)")
             Thread {
@@ -1463,7 +1533,7 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
             if (frame != null && frame.isNotEmpty()) {
                 response.headers.set("Cache-Control", "no-cache, no-store, must-revalidate")
                 response.code(200)
-                response.send("image/jpeg", frame)
+                response.send("image/jpeg", frame.copyOf())
             } else {
                 response.code(503)
                 response.send("text/plain; charset=utf-8", "No camera frame available yet")
@@ -1482,7 +1552,7 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
                 val bb = ByteBufferList()
                 bb.add(ByteBuffer.wrap("--jpgboundary\r\nContent-Type: image/jpeg\r\n".toByteArray()))
                 bb.add(ByteBuffer.wrap(("Content-Length: " + jpeg.size + "\r\n\r\n").toByteArray()))
-                bb.add(ByteBuffer.wrap(jpeg))
+                bb.add(ByteBuffer.wrap(jpeg.copyOf()))
                 bb.add(ByteBuffer.wrap("\r\n".toByteArray()))
                 socket.write(bb)
             } catch (e: Exception) {
@@ -1504,7 +1574,7 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
                     jpegObserverAttached = true
                     reader.getJpeg().observe(this, Observer { jpeg ->
                         if (jpeg != null && jpeg.isNotEmpty()) {
-                            latestJpegFrame = jpeg
+                            latestJpegFrame = jpeg.copyOf()
                             for (s in mJpegSockets) {
                                 if (s.isOpen) {
                                     writeMjpegFrame(s, jpeg)

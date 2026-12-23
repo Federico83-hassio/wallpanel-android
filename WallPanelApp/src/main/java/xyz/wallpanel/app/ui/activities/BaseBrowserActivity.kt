@@ -300,6 +300,7 @@ abstract class BaseBrowserActivity : DaggerAppCompatActivity() {
         } catch (_: Exception) {
         }
         inactivityHandler.removeCallbacks(inactivityCallback)
+        cancelDeepDim()
         window.clearFlags(WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED)
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
@@ -339,6 +340,23 @@ abstract class BaseBrowserActivity : DaggerAppCompatActivity() {
         dialogUtils.clearDialogs()
         userPresent = false
         showScreenSaver()
+    }
+
+    private val deepDimCallback = Runnable {
+        Timber.d("deepDimCallback")
+        screenUtils.setDeepDimBrightness()
+    }
+
+    private fun scheduleDeepDim() {
+        inactivityHandler.removeCallbacks(deepDimCallback)
+        val mins = configuration.screenSaverDeepDimMinutes
+        if (mins > 0) {
+            inactivityHandler.postDelayed(deepDimCallback, mins * 60_000L)
+        }
+    }
+
+    private fun cancelDeepDim() {
+        inactivityHandler.removeCallbacks(deepDimCallback)
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -400,6 +418,7 @@ abstract class BaseBrowserActivity : DaggerAppCompatActivity() {
     private fun clearInactivityTimer() {
         hideScreenSaver()
         inactivityHandler.removeCallbacks(inactivityCallback)
+        cancelDeepDim()
     }
 
     fun stopDisconnectTimer() {
@@ -415,6 +434,7 @@ abstract class BaseBrowserActivity : DaggerAppCompatActivity() {
 
     open fun hideScreenSaver() {
         Timber.d("hideScreenSaver")
+        cancelDeepDim()
         val isScreenSaver = dialogUtils.hideScreenSaverDialog()
         if (!configuration.appPreventSleep && !hasWakeScreen) {
             window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -432,11 +452,13 @@ abstract class BaseBrowserActivity : DaggerAppCompatActivity() {
             (!configuration.webScreenSaver && !configuration.hasScreenSaverWallpaper && !configuration.hasDimScreenSaver)
         if (configuration.hasDimScreenSaver && !configuration.hasClockScreenSaver && !configuration.webScreenSaver && !configuration.hasScreenSaverWallpaper) {
             resetScreenBrightness(true)
+            scheduleDeepDim()
             broadcastScreensaverState(true)
         } else {
             dialogUtils.showScreenSaver(
                 this@BaseBrowserActivity,
                 {
+                    cancelDeepDim()
                     dialogUtils.hideScreenSaverDialog()
                     resetScreenBrightness(false)
                     broadcastScreensaverState(false)
@@ -450,6 +472,7 @@ abstract class BaseBrowserActivity : DaggerAppCompatActivity() {
                 configuration.appPreventSleep
             )
             resetScreenBrightness(true)
+            scheduleDeepDim()
             broadcastScreensaverState(true)
         }
     }
@@ -462,6 +485,7 @@ abstract class BaseBrowserActivity : DaggerAppCompatActivity() {
         if (configuration.hasDimScreenSaver) {
             inactivityHandler.removeCallbacks(inactivityCallback)
             resetScreenBrightness(true)
+            scheduleDeepDim()
             broadcastScreensaverState(true)
         } else if ((configuration.hasClockScreenSaver
                     || configuration.webScreenSaver
@@ -473,6 +497,7 @@ abstract class BaseBrowserActivity : DaggerAppCompatActivity() {
             dialogUtils.showScreenSaver(
                 this@BaseBrowserActivity,
                 {
+                    cancelDeepDim()
                     dialogUtils.hideScreenSaverDialog()
                     resetScreenBrightness(false)
                     broadcastScreensaverState(false)
@@ -486,6 +511,7 @@ abstract class BaseBrowserActivity : DaggerAppCompatActivity() {
                 configuration.appPreventSleep
             )
             resetScreenBrightness(true)
+            scheduleDeepDim()
             broadcastScreensaverState(true)
         }
     }

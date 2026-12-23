@@ -93,6 +93,24 @@
                 android:orientation="horizontal">
 
                 <TextView
+                    android:id="@+id/popupAction2Btn"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="8dp"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:minHeight="42dp"
+                    android:paddingStart="14dp"
+                    android:paddingTop="8dp"
+                    android:paddingEnd="14dp"
+                    android:paddingBottom="8dp"
+                    android:textColor="#ECFDF5"
+                    android:textSize="14sp"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
+
+                <TextView
                     android:id="@+id/popupActionBtn"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
@@ -129,6 +147,18 @@
                     android:textStyle="bold" />
             </LinearLayout>
         </LinearLayout>
+
+        <ImageView
+            android:id="@+id/popupImage"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="14dp"
+            android:layout_marginEnd="14dp"
+            android:layout_marginBottom="12dp"
+            android:adjustViewBounds="true"
+            android:maxHeight="260dp"
+            android:scaleType="centerCrop"
+            android:visibility="gone" />
 
         <ProgressBar
             android:id="@+id/popupProgress"

@@ -99,6 +99,17 @@ constructor(context: Context, private val configuration: Configuration): Context
         }
     }
 
+    fun setDeepDimBrightness() {
+        if (configuration.useScreenBrightness && canWriteScreenSetting()) {
+            try {
+                setDeviceBrightnessMode(false)
+                Settings.System.putInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS, 2)
+            } catch (e: SecurityException) {
+                Timber.e(e.message)
+            }
+        }
+    }
+
     // The user no longer has screen write permission or has chosen to not use this permission
     // we want reset device to automatic mode and reset the screen brightness to the last brightens settings
     // we also want to stop using screen brightness

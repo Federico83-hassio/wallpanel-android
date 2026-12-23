@@ -190,6 +190,23 @@ constructor(private val context: Context, private val sharedPreferences: SharedP
             sharedPreferences.edit().putBoolean(context.getString(R.string.key_setting_camera_qrcodeenabled), value).apply()
         }
 
+    var useLegacyCamera: Boolean
+        get() = sharedPreferences.getBoolean("setting_camera_legacy_engine", false)
+        set(value) {
+            sharedPreferences.edit().putBoolean("setting_camera_legacy_engine", value).apply()
+        }
+
+    var cameraResolution: String
+        get() = sharedPreferences.getString("setting_camera_resolution", "640x480") ?: "640x480"
+        set(value) {
+            val normalized = when (value.trim().lowercase()) {
+                "320x240" -> "320x240"
+                "1280x720" -> "1280x720"
+                else -> "640x480"
+            }
+            sharedPreferences.edit().putString("setting_camera_resolution", normalized).apply()
+        }
+
     var motionResetTime: Int
         get() = try {
             getStringPref(R.string.key_setting_motion_clear, R.string.default_motion_clear).trim().toInt()
@@ -397,6 +414,12 @@ constructor(private val context: Context, private val sharedPreferences: SharedP
         get() = sharedPreferences.getInt(context.getString(R.string.key_screensaver_dim_value), 25)
         set(value) {
             sharedPreferences.edit().putInt(context.getString(R.string.key_screensaver_dim_value), value).apply()
+        }
+
+    var screenSaverDeepDimMinutes: Int
+        get() = sharedPreferences.getInt("setting_screensaver_deep_dim_minutes", 0)
+        set(value) {
+            sharedPreferences.edit().putInt("setting_screensaver_deep_dim_minutes", value.coerceIn(0, 1440)).apply()
         }
 
     var settingsLocation: Int

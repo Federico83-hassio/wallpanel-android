@@ -3,7 +3,9 @@ package xyz.wallpanel.app.ui.views
 import android.animation.ObjectAnimator
 import android.content.Context
 import android.content.res.ColorStateList
+import android.graphics.BitmapFactory
 import android.graphics.Color
+import android.graphics.Outline
 import android.graphics.drawable.GradientDrawable
 import android.media.AudioManager
 import android.media.RingtoneManager
@@ -13,8 +15,10 @@ import android.os.Looper
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewOutlineProvider
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.LinearInterpolator
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
@@ -22,10 +26,20 @@ import org.json.JSONArray
 import org.json.JSONObject
 import timber.log.Timber
 import xyz.wallpanel.app.R
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.SecureRandom
+import java.security.cert.X509Certificate
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.UUID
+import java.util.concurrent.Executors
+import javax.net.ssl.HostnameVerifier
+import javax.net.ssl.HttpsURLConnection
+import javax.net.ssl.SSLContext
+import javax.net.ssl.TrustManager
+import javax.net.ssl.X509TrustManager
 
 data class PopupNotification(
     val id: String,
@@ -38,6 +52,10 @@ data class PopupNotification(
     val sound: String = "chime",
     val actionLabel: String = "",
     val actionUrl: String = "",
+    val actionEvent: String = "",
+    val action2Label: String = "",
+    val action2Event: String = "",
+    val imageUrl: String = "",
     val dismissLabel: String = "",
     val timestamp: String = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
 ) {
@@ -50,6 +68,9 @@ data class PopupNotification(
         put("position", position)
         put("duration", durationSec)
         put("timestamp", timestamp)
+        if (imageUrl.isNotEmpty()) {
+            put("imageUrl", imageUrl)
+        }
     }
 
     companion object {
@@ -68,6 +89,12 @@ data class PopupNotification(
             val sound = json.optString("sound", "chime").trim().lowercase(Locale.ROOT)
             val actionLabel = json.optString("actionLabel", "").trim()
             val actionUrl = json.optString("actionUrl", "").trim()
+            val actionEvent = json.optString("actionEvent", "").trim()
+            val action2Label = json.optString("action2Label", "").trim()
+            val action2Event = json.optString("action2Event", "").trim()
+            val imageUrl = json.optString("imageUrl", "").trim().ifEmpty {
+                json.optString("image", "").trim()
+            }
             val dismissLabel = json.optString("dismissLabel", "").trim()
             return PopupNotification(
                 id = id,
@@ -80,6 +107,10 @@ data class PopupNotification(
                 sound = sound,
                 actionLabel = actionLabel,
                 actionUrl = actionUrl,
+                actionEvent = actionEvent,
+                action2Label = action2Label,
+                action2Event = action2Event,
+                imageUrl = imageUrl,
                 dismissLabel = dismissLabel
             )
         }
@@ -92,7 +123,8 @@ class PopupNotificationManager(
     private val centerOverlay: View,
     private val centerContainer: LinearLayout,
     private val bottomContainer: LinearLayout,
-    private val listener: Listener
+    private val listener: Listener,
+    private val ignoreSSLErrors: Boolean = true
 ) {
 
     interface Listener {
@@ -110,6 +142,7 @@ class PopupNotificationManager(
     )
 
     private val handler = Handler(Looper.getMainLooper())
+    private val imageExecutor = Executors.newCachedThreadPool()
     private val activeMap = LinkedHashMap<String, ActiveEntry>()
 
     init {
@@ -238,6 +271,7 @@ class PopupNotificationManager(
             entry.progressAnimator?.cancel()
         }
         activeMap.clear()
+        imageExecutor.shutdownNow()
     }
 
     private fun removeEntryImmediate(id: String) {
@@ -297,6 +331,21 @@ class PopupNotificationManager(
         progressBar.progressTintList = ColorStateList.valueOf(accentColor)
         progressBar.progressBackgroundTintList = ColorStateList.valueOf(Color.parseColor("#334155"))
 
+        val action2Btn = view.findViewById<TextView>(R.id.popupAction2Btn)
+        if (n.action2Label.isNotEmpty()) {
+            action2Btn.visibility = View.VISIBLE
+            action2Btn.text = n.action2Label
+            action2Btn.background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(10).toFloat()
+                setColor(Color.parseColor("#065F46"))
+                setStroke(dp(1), Color.parseColor("#10B981"))
+            }
+            action2Btn.setOnClickListener {
+                dismiss(n.id, n.action2Event.ifEmpty { "action2_clicked" })
+            }
+        }
+
         val actionBtn = view.findViewById<TextView>(R.id.popupActionBtn)
         if (n.actionLabel.isNotEmpty()) {
             actionBtn.visibility = View.VISIBLE
@@ -308,12 +357,16 @@ class PopupNotificationManager(
                 setStroke(dp(1), Color.parseColor("#64748B"))
             }
             actionBtn.setOnClickListener {
-                listener.onNotificationEvent(n, "action_clicked")
                 if (n.actionUrl.isNotEmpty()) {
                     listener.onNotificationActionUrl(n.actionUrl)
                 }
-                dismiss(n.id, "action_clicked")
+                dismiss(n.id, n.actionEvent.ifEmpty { "action_clicked" })
             }
+        }
+
+        val imageView = view.findViewById<ImageView>(R.id.popupImage)
+        if (n.imageUrl.isNotEmpty()) {
+            loadImageAsync(n, view, imageView)
         }
 
         val dismissBtn = view.findViewById<TextView>(R.id.popupDismissBtn)
@@ -328,6 +381,65 @@ class PopupNotificationManager(
         }
 
         return view
+    }
+
+    private fun loadImageAsync(n: PopupNotification, cardView: View, imageView: ImageView) {
+        imageExecutor.execute {
+            try {
+                val conn = (URL(n.imageUrl).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 5000
+                    readTimeout = 6000
+                    instanceFollowRedirects = true
+                }
+                if (conn is HttpsURLConnection && ignoreSSLErrors) {
+                    val trustAllCerts = arrayOf<TrustManager>(object : X509TrustManager {
+                        override fun checkClientTrusted(chain: Array<X509Certificate>, authType: String) {}
+                        override fun checkServerTrusted(chain: Array<X509Certificate>, authType: String) {}
+                        override fun getAcceptedIssuers(): Array<X509Certificate> = arrayOf()
+                    })
+                    val sslContext = SSLContext.getInstance("TLS")
+                    sslContext.init(null, trustAllCerts, SecureRandom())
+                    conn.sslSocketFactory = sslContext.socketFactory
+                    conn.hostnameVerifier = HostnameVerifier { _, _ -> true }
+                }
+                val code = conn.responseCode
+                if (code !in 200..299) {
+                    Timber.w("Popup image HTTP %d for %s", code, n.imageUrl)
+                    conn.disconnect()
+                    return@execute
+                }
+                val bytes = conn.inputStream.use { it.readBytes() }
+                conn.disconnect()
+                if (bytes.isEmpty()) return@execute
+
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+                var sampleSize = 1
+                while (bounds.outWidth / sampleSize > 1280 || bounds.outHeight / sampleSize > 1280) {
+                    sampleSize *= 2
+                }
+                val opts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+                val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts) ?: return@execute
+
+                handler.post {
+                    if (activeMap[n.id]?.view === cardView) {
+                        val radiusPx = dp(12).toFloat()
+                        imageView.outlineProvider = object : ViewOutlineProvider() {
+                            override fun getOutline(view: View, outline: Outline) {
+                                outline.setRoundRect(0, 0, view.width, view.height, radiusPx)
+                            }
+                        }
+                        imageView.clipToOutline = true
+                        imageView.setImageBitmap(bitmap)
+                        imageView.visibility = View.VISIBLE
+                    } else {
+                        bitmap.recycle()
+                    }
+                }
+            } catch (e: Exception) {
+                Timber.w(e, "Failed loading popup image: %s", n.imageUrl)
+            }
+        }
     }
 
     private fun playSound(sound: String) {
