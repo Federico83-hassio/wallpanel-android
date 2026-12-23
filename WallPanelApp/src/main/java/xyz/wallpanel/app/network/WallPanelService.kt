@@ -527,6 +527,7 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
             put("browserUserAgent", configuration.browserUserAgent)
             put("inactivityTime", configuration.inactivityTime)
             put("screenSaverDimValue", configuration.screenSaverDimValue)
+            put("screenSaverDeepDimMinutes", configuration.screenSaverDeepDimMinutes)
             put("imageRotation", configuration.imageRotation)
             put("fullScreen", configuration.fullScreen)
             put("useDarkTheme", configuration.useDarkTheme)
@@ -621,7 +622,15 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
                 if (ms >= 5000L) configuration.inactivityTime = ms
             }
             if (body.has("screenSaverDimValue")) {
-                configuration.screenSaverDimValue = body.optInt("screenSaverDimValue", configuration.screenSaverDimValue).coerceIn(0, 99)
+                val dim = body.optInt("screenSaverDimValue", configuration.screenSaverDimValue).coerceIn(0, 99)
+                configuration.screenSaverDimValue = dim
+                val b = configuration.screenBrightness
+                if (b in 1..255) {
+                    configuration.screenScreenSaverBrightness = if (dim > 0) (b - b * dim / 100).coerceAtLeast(1) else b
+                }
+            }
+            if (body.has("screenSaverDeepDimMinutes")) {
+                configuration.screenSaverDeepDimMinutes = body.optInt("screenSaverDeepDimMinutes", configuration.screenSaverDeepDimMinutes).coerceIn(0, 1440)
             }
             if (body.has("imageRotation")) {
                 configuration.imageRotation = body.optInt("imageRotation", configuration.imageRotation).coerceIn(1, 1440)

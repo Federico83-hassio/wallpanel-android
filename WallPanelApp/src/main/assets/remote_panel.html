@@ -997,6 +997,10 @@
             <input type="number" id="setDimValue" min="0" max="99" value="25">
           </div>
           <div class="field grow">
+            <label data-i18n="lblDeepDimMin">Deep dim (1%) after (min, 0=off)</label>
+            <input type="number" id="setDeepDimMin" min="0" max="1440" value="0">
+          </div>
+          <div class="field grow">
             <label data-i18n="lblImgRot">Wallpaper rotation interval (minutes)</label>
             <input type="number" id="setImgRotation" min="1" max="1440" value="15">
           </div>
@@ -1295,6 +1299,7 @@ const I18N = {
     lblDetectedSensors: 'Detected sensors on this device',
     lblInactivity: 'Screensaver inactivity timeout (seconds)',
     lblDimVal: 'Screensaver brightness dim (%)',
+    lblDeepDimMin: 'Deep dim (1%) after (min, 0=off)',
     lblImgRot: 'Wallpaper rotation interval (minutes)',
     lblWebSaverUrl: 'Web Screensaver URL (if enabled)',
     chkClockSaver: 'Clock Screensaver',
@@ -1574,6 +1579,7 @@ const I18N = {
     lblDetectedSensors: 'Sensori rilevati su questo dispositivo',
     lblInactivity: 'Timeout inattività screensaver (secondi)',
     lblDimVal: 'Riduzione luminosità screensaver (%)',
+    lblDeepDimMin: 'Dim profondo (1%) dopo (min, 0=off)',
     lblImgRot: 'Rotazione sfondo screensaver (minuti)',
     lblWebSaverUrl: 'URL Screensaver Web (se attivo)',
     chkClockSaver: 'Screensaver Orologio',
@@ -2369,6 +2375,8 @@ async function loadSettings() {
     // Screen & Screensaver
     document.getElementById('setInactivitySec').value = Math.round((st.inactivityTime || 30000) / 1000);
     document.getElementById('setDimValue').value = st.screenSaverDimValue ?? 25;
+    const ddEl = document.getElementById('setDeepDimMin');
+    if (ddEl) ddEl.value = st.screenSaverDeepDimMinutes ?? 0;
     document.getElementById('setImgRotation').value = st.imageRotation ?? 15;
     document.getElementById('setWebScreensaverUrl').value = st.webScreenSaverUrl || '';
     document.getElementById('chkClockSaver').checked = !!st.hasClockScreenSaver;
@@ -2439,6 +2447,7 @@ async function saveSettings() {
 
     inactivityTime: sec * 1000,
     screenSaverDimValue: Math.max(0, Math.min(99, parseInt(document.getElementById('setDimValue').value, 10) || 0)),
+    screenSaverDeepDimMinutes: Math.max(0, Math.min(1440, parseInt((document.getElementById('setDeepDimMin') && document.getElementById('setDeepDimMin').value) || '0', 10) || 0)),
     imageRotation: Math.max(1, parseInt(document.getElementById('setImgRotation').value, 10) || 15),
     webScreenSaverUrl: document.getElementById('setWebScreensaverUrl').value.trim(),
     hasClockScreenSaver: document.getElementById('chkClockSaver').checked,

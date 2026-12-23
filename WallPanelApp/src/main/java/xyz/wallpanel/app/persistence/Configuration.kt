@@ -416,6 +416,12 @@ constructor(private val context: Context, private val sharedPreferences: SharedP
             sharedPreferences.edit().putInt(context.getString(R.string.key_screensaver_dim_value), value).apply()
         }
 
+    var screenSaverDeepDimMinutes: Int
+        get() = sharedPreferences.getInt("setting_screensaver_deep_dim_minutes", 0)
+        set(value) {
+            sharedPreferences.edit().putInt("setting_screensaver_deep_dim_minutes", value.coerceIn(0, 1440)).apply()
+        }
+
     var settingsLocation: Int
         get() = sharedPreferences.getInt(PREF_SETTINGS_LOCATION, 0)
         set(value) {
