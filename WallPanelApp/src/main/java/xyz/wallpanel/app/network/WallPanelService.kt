@@ -147,6 +147,7 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
     private var latestJpegFrame: ByteArray? = null
     private var jpegObserverAttached = false
     private var partialWakeLock: PowerManager.WakeLock? = null
+    private var cpuWakeLock: PowerManager.WakeLock? = null
     private var wifiLock: WifiManager.WifiLock? = null
     private var keyguardLock: KeyguardManager.KeyguardLock? = null
     private var audioPlayer: MediaPlayer? = null
@@ -220,9 +221,18 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
             setReferenceCounted(false)
         }
 
-        // wifi lock
+        // Persistent CPU partial wake lock so MQTT keepalive and HTTP server don't freeze in deep suspend
+        cpuWakeLock = pm.newWakeLock(
+            PowerManager.PARTIAL_WAKE_LOCK,
+            "wallPanel:cpuWakeLock"
+        ).apply {
+            setReferenceCounted(false)
+        }
+
+        // wifi lock (FULL_HIGH_PERF avoids Android 10+ deprecation no-op of WIFI_MODE_FULL)
         val wifiManager = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
-        wifiLock = wifiManager.createWifiLock(WifiManager.WIFI_MODE_FULL, "wallPanel:wifiLock")
+        @Suppress("DEPRECATION")
+        wifiLock = wifiManager.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "wallPanel:wifiLock")
 
         // Some devices/HyperOS restrict deprecated keyguardLock; guard safely
         val permission = "android.permission.DISABLE_KEYGUARD"
@@ -986,11 +996,19 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
         return hasNetwork.get()
     }
 
+    @SuppressLint("WakelockTimeout")
     private fun configurePowerOptions() {
         if (partialWakeLock != null && !partialWakeLock!!.isHeld) {
             partialWakeLock!!.acquire(3000)
         }
-        if (!wifiLock!!.isHeld) {
+        try {
+            if (cpuWakeLock != null && !cpuWakeLock!!.isHeld) {
+                cpuWakeLock!!.acquire()
+            }
+        } catch (ex: Exception) {
+            Timber.w(ex, "Failed to acquire persistent CPU wake lock")
+        }
+        if (wifiLock != null && !wifiLock!!.isHeld) {
             wifiLock!!.acquire()
         }
         try {
@@ -1005,6 +1023,13 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
         Timber.i("Releasing Screen/WiFi Locks")
         if (partialWakeLock != null && partialWakeLock!!.isHeld) {
             partialWakeLock!!.release()
+        }
+        try {
+            if (cpuWakeLock != null && cpuWakeLock!!.isHeld) {
+                cpuWakeLock!!.release()
+            }
+        } catch (ex: Exception) {
+            Timber.w(ex, "Failed to release persistent CPU wake lock")
         }
         if (wifiLock != null && wifiLock!!.isHeld) {
             wifiLock!!.release()
