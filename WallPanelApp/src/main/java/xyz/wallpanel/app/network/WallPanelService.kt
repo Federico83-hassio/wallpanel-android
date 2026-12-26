@@ -180,6 +180,14 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
     private var lastWakeAttemptMs: Long = 0L
     @Volatile
     private var cameraNeedsRecovery: Boolean = false
+    @Volatile
+    private var lastCameraRecoveryAttemptMs: Long = 0L
+    private val cameraRecoveryRunnable = Runnable {
+        if (isScreenOn && configuration.cameraEnabled) {
+            Timber.i("Recovering camera after screen-on / stale frames")
+            configureCamera()
+        }
+    }
     private var systemScreenReceiverRegistered = false
     private var activeNotificationsJson: JSONArray = JSONArray()
     private lateinit var deviceOwnerManager: DeviceOwnerManager
@@ -307,6 +315,7 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
         stopHttp()
         stopPowerOptions()
         reconnectHandler.removeCallbacksAndMessages(null)
+        wakeScreenHandler.removeCallbacks(cameraRecoveryRunnable)
     }
 
     override fun onBind(intent: Intent): IBinder {
@@ -1548,11 +1557,17 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
         server.removeAction("GET", "/camera/snapshot")
         server.addAction("GET", "/camera/stream") { _, response ->
             Timber.i("GET Arrived (/camera/stream)")
+            if (isScreenOn && configuration.cameraEnabled && cameraReader?.isFrameStale(5000L) == true) {
+                scheduleCameraRecovery(0L)
+            }
             startMJPEG(response)
         }
         server.addAction("GET", "/camera/snapshot") { _, response ->
             Timber.i("GET Arrived (/camera/snapshot)")
             addCorsHeaders(response)
+            if (isScreenOn && configuration.cameraEnabled && cameraReader?.isFrameStale(5000L) == true) {
+                scheduleCameraRecovery(0L)
+            }
             cameraReader?.requestSnapshot()
             val frame = latestJpegFrame
             if (frame != null && frame.isNotEmpty()) {
@@ -2679,6 +2694,14 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
         return 0
     }
 
+    private fun scheduleCameraRecovery(delayMs: Long) {
+        val now = System.currentTimeMillis()
+        if (now - lastCameraRecoveryAttemptMs < 5000L) return
+        lastCameraRecoveryAttemptMs = now
+        wakeScreenHandler.removeCallbacks(cameraRecoveryRunnable)
+        wakeScreenHandler.postDelayed(cameraRecoveryRunnable, delayMs)
+    }
+
     private val screenStateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             Timber.i("System screen state changed: ${intent.action}")
@@ -2689,10 +2712,16 @@ class WallPanelService : LifecycleService(), MQTTModule.MQTTListener {
                     else -> isScreenOn
                 }
                 cameraReader?.setScreenActive(active)
-                if (active && cameraNeedsRecovery && configuration.cameraEnabled) {
+                if (!active) {
+                    wakeScreenHandler.removeCallbacks(cameraRecoveryRunnable)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && configuration.cameraEnabled) {
+                        cameraNeedsRecovery = true
+                        Timber.i("Stopping CameraX cleanly on SCREEN_OFF (Android 14+)")
+                        cameraReader?.stopCamera()
+                    }
+                } else if (configuration.cameraEnabled && (cameraNeedsRecovery || cameraReader?.isFrameStale(5000L) == true)) {
                     cameraNeedsRecovery = false
-                    Timber.i("Recovering camera after screen-on")
-                    configureCamera()
+                    scheduleCameraRecovery(700L)
                 }
                 publishApplicationState(force = true)
             }

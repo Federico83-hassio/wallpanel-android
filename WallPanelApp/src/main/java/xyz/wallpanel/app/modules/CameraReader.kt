@@ -110,6 +110,16 @@ constructor(private val context: Context) {
     @Volatile
     private var sessionId: Long = 0L
 
+    @Volatile
+    var lastFrameElapsedMs: Long = 0L
+        private set
+
+    fun isFrameStale(maxAgeMs: Long = 5000L): Boolean {
+        if (useLegacyActive) return false
+        val last = lastFrameElapsedMs
+        return !running || last == 0L || (SystemClock.elapsedRealtime() - last) > maxAgeMs
+    }
+
     private var lastMotionCheckMs: Long = 0L
     private var lastJpegEncodeMs: Long = 0L
     private var lastFaceCheckMs: Long = 0L
@@ -141,6 +151,7 @@ constructor(private val context: Context) {
         Timber.d("stopCamera (legacy=$useLegacyActive)")
         running = false
         sessionId++
+        lastFrameElapsedMs = 0L
         cameraCallback = null
         mainHandler.removeCallbacksAndMessages(null)
         legacyReader.stopCamera()
@@ -293,6 +304,7 @@ constructor(private val context: Context) {
 
         cameraCallback = callback
         running = true
+        lastFrameElapsedMs = 0L
         snapshotPending.set(true)
         lastMotionCheckMs = 0L
         lastJpegEncodeMs = 0L
@@ -416,6 +428,7 @@ constructor(private val context: Context) {
         try {
             if (!running) return
             val now = SystemClock.elapsedRealtime()
+            lastFrameElapsedMs = now
             val width = imageProxy.width
             val height = imageProxy.height
             val targetFps = configuration.cameraFPS.coerceIn(1f, 30f)
