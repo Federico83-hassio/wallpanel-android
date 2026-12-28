@@ -4,6 +4,20 @@ Every release APK is archived in `releases/` as `WallPanel-v<versionName>-<versi
 
 ---
 
+## v0.20.1 (`versionCode: 20102`) — 2026-12-28
+**APK:** `releases/WallPanel-v0.20.1-20102.apk`
+
+### Reliability, Power & Android 14–16 Camera Recovery
+- **Persistent CPU & High-Perf Wi-Fi Locks (`WallPanelService.kt`)**:
+  - Added a persistent `PowerManager.PARTIAL_WAKE_LOCK` (`wallPanel:cpuWakeLock`) alongside the temporary screen wake lock so Linux deep-suspend cannot freeze MQTT keepalive timers during multi-hour screen-off standby.
+  - Upgraded `WifiLock` from deprecated `WIFI_MODE_FULL` to `WIFI_MODE_FULL_HIGH_PERF` (automatically promoted to low-latency on Android 16) so incoming MQTT wake commands respond reliably.
+- **Android 14–16 CameraX Auto-Recovery (`CameraReader.kt`, `WallPanelService.kt`)**:
+  - Cleanly stops CameraX on `ACTION_SCREEN_OFF` (Android 14+) and restarts it automatically on `ACTION_SCREEN_ON` / `ACTION_USER_PRESENT` instead of leaving evicted zombie sessions.
+  - Added `lastFrameElapsedMs` / `isFrameStale(5000ms)` tracking: `GET /camera/stream` and `GET /camera/snapshot` now auto-heal stale camera sessions on demand.
+- **Field-verified 53h+ soak test:** Tested continuously on Xiaomi Pad 5 (`nabu`) running **crDroid 12.14 (Android 16)** with hybrid screensaver + real standby + external Zigbee PIR MQTT wake — zero crashes, zero ANRs, live MJPEG stream verified advancing after wake.
+
+---
+
 ## v0.20.0 (`versionCode: 20016`) — 2026-12-23
 **APK:** `releases/WallPanel-v0.20.0-20016.apk`
 

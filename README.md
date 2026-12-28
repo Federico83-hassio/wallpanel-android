@@ -2,7 +2,7 @@
 
 🇬🇧 **English** | 🇮🇹 [Italiano](README.it.md)
 
-A modernized, actively updated fork of [TheTimeWalker/wallpanel-android](https://github.com/TheTimeWalker/wallpanel-android) for Android 8–15 (SDK 35) tablets — tested on Xiaomi HyperOS, Android 13–15 devices, and Waydroid, and designed for deep **Home Assistant** integration.
+A modernized, actively updated fork of [TheTimeWalker/wallpanel-android](https://github.com/TheTimeWalker/wallpanel-android) for Android 8–16 (SDK 35) tablets — tested on Xiaomi HyperOS, crDroid 12 (Android 16), and Waydroid, and designed for deep **Home Assistant** integration.
 
 > **Upstream Notice:** The original `TheTimeWalker/wallpanel-android` repository was archived in 2022. This fork updates the toolchain (Gradle 8.10, AGP 8.7, Kotlin 1.9, Java 17, Android SDK 35), fixes modern Android / HyperOS issues, and adds a full Web Remote Control Panel, Home Assistant MQTT Auto-Discovery controls, native pop-up notifications, modern MJPEG streaming, and Device Owner silent OTA updates.
 
@@ -102,6 +102,53 @@ Android only allows setting a Device Owner when **no user accounts** (Google, Xi
    adb shell dpm set-device-owner xyz.wallpanel.app/.admin.WallPanelAdminReceiver
    ```
 4. Verify in `http://<tablet-ip>:2971` under **System & OTA** that **Device Owner: ACTIVE** is green.
+
+---
+
+## Practical Tips & Recommended Wall-Mount Setup
+
+### 1. Android 14–16 Background Camera Limit
+Starting with Android 14 (including pure AOSP ROMs like crDroid and LineageOS), `CameraService` blocks camera access whenever the display is physically turned off (`isUidVisible = 0`).
+- **Camera motion detection works** while the screen is on or showing the **Screensaver** (including dimmed / deep-dimmed states).
+- **Camera motion cannot wake a physically off screen** on Android 14–16. `v0.20.1` automatically stops CameraX on `SCREEN_OFF` and recovers it on `SCREEN_ON` so live streaming never stays frozen.
+
+### 2. Best 24/7 Setup on AOSP / crDroid / LineageOS (Hybrid Mode)
+Combine camera motion during screensaver with real display standby + an external Zigbee/mmWave PIR sensor in Home Assistant:
+- In WallPanel: `appPreventSleep: false`, **Web/Clock Screensaver** after `60s` (`screenSaverDimValue: 50`, `screenSaverDeepDimMinutes: 0`), `cameraEnabled: true`, `cameraMotionWake: true`.
+- In Android Display Settings: set **Screen timeout** to **`5–6 minutes`** (`1 min` dashboard + `4–5 min` screensaver before physical standby).
+- In Home Assistant, wake the tablet via MQTT (and reload the dashboard only when waking from standby):
+  ```yaml
+  alias: WallPanel Tablet - Wake on PIR Motion
+  mode: restart
+  triggers:
+    - trigger: state
+      entity_id: binary_sensor.your_motion_sensor
+      to: "on"
+  actions:
+    - action: mqtt.publish
+      data:
+        topic: "wallpanel/mywallpanel/command"
+        payload: >-
+          {% if is_state('binary_sensor.my_tablet_screen_on', 'off') %}
+            {"wake": true, "wakeTime": 90, "reload": true}
+          {% else %}
+            {"wake": true, "wakeTime": 90}
+          {% endif %}
+  ```
+- Since `v0.20.1`, a persistent `PARTIAL_WAKE_LOCK` + high-perf `WifiLock` keeps MQTT responsive even after 6+ hours of continuous standby.
+
+### 3. Xiaomi HyperOS / MIUI Workaround
+HyperOS aggressively kills background apps using the camera when the display is off (`ScreenOffCPUCheckKill`).
+- **Recommended on stock HyperOS:** keep `appPreventSleep: true`, enable **Screensaver** + **2-Stage Deep Dim** (`screenSaverDeepDimMinutes: 5` → drops brightness to ~1% without changing your normal brightness), and disable **Face Detection**.
+- **Long-term fix:** if your tablet supports a clean AOSP ROM (e.g. **crDroid**), switching eliminates OEM background kills completely.
+
+### 4. Camera Tuning
+- Keep **CameraX** (`useLegacyCamera: false`) with **`cameraRotate: 0`** (unlike legacy Camera1, CameraX auto-handles sensor orientation).
+- Use **`640x480`** (balanced) or **`320x240`** (lower CPU).
+- **`cameraMotionLeniency`:** lower value = higher sensitivity (`8–12` for dim rooms, `20` default).
+
+### 5. Device Owner Note
+Enable Device Owner on a clean/account-free tablet (`dpm set-device-owner ...`). Keep in mind that while Device Owner is active, Android may block adding OEM accounts (such as Xiaomi Account), OEM Unlocking, or normal app uninstallation until Device Owner is cleared.
 
 ---
 

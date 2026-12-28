@@ -2,7 +2,7 @@
 
 🇮🇹 **Italiano** | 🇬🇧 [English](README.md)
 
-Un fork modernizzato e mantenuto di [TheTimeWalker/wallpanel-android](https://github.com/TheTimeWalker/wallpanel-android) per tablet Android 8–15 (SDK 35) — testato su Xiaomi HyperOS, dispositivi Android 13–15 e Waydroid, progettato per una profonda integrazione con **Home Assistant**.
+Un fork modernizzato e mantenuto di [TheTimeWalker/wallpanel-android](https://github.com/TheTimeWalker/wallpanel-android) per tablet Android 8–16 (SDK 35) — testato su Xiaomi HyperOS, crDroid 12 (Android 16) e Waydroid, progettato per una profonda integrazione con **Home Assistant**.
 
 > **Nota sul progetto originale:** Il repository `TheTimeWalker/wallpanel-android` è stato archiviato nel 2022. Questo fork aggiorna l'intera toolchain (Gradle 8.10, AGP 8.7, Kotlin 1.9, Java 17, Android SDK 35), risolve i problemi di compatibilità su Android moderno / HyperOS e aggiunge un pannello web di controllo remoto completo, controllo Home Assistant via MQTT Auto-Discovery, notifiche pop-up native, streaming MJPEG moderno e aggiornamenti OTA silenziosi tramite Device Owner.
 
@@ -102,6 +102,53 @@ Android permette di impostare un Device Owner solo quando **non ci sono account 
    adb shell dpm set-device-owner xyz.wallpanel.app/.admin.WallPanelAdminReceiver
    ```
 4. Verifica su `http://<ip-tablet>:2971` nella sezione **Sistema & OTA** che **Device Owner: ATTIVO** sia verde.
+
+---
+
+## Consigli Pratici & Configurazione Consigliata
+
+### 1. Limite Fotocamera su Android 14–16
+A partire da Android 14 (anche su ROM AOSP pure come crDroid e LineageOS), `CameraService` blocca l'accesso alla fotocamera appena lo schermo si spegne fisicamente (`isUidVisible = 0`).
+- **Il rilevamento movimento da camera funziona** finché lo schermo è acceso o in **Screensaver** (anche dimmato / deep dim 1%).
+- **La fotocamera non può risvegliare lo schermo spento fisicamente** su Android 14–16. Dalla `v0.20.1`, WallPanel chiude CameraX in modo pulito su `SCREEN_OFF` e la riapre automaticamente su `SCREEN_ON`, così lo stream live non rimane mai congelato.
+
+### 2. Configurazione Consigliata H24 su AOSP / crDroid / LineageOS (Modalità Mista)
+Combina la reattività della fotocamera durante lo screensaver con lo standby reale + un sensore PIR Zigbee/mmWave esterno su Home Assistant:
+- Su WallPanel: `appPreventSleep: false`, **Screensaver Web/Orologio** dopo `60s` (`screenSaverDimValue: 50`, `screenSaverDeepDimMinutes: 0`), `cameraEnabled: true`, `cameraMotionWake: true`.
+- Nelle impostazioni schermo di Android: imposta lo **spegnimento schermo** a **`5–6 minuti`** (`1 min` dashboard + `4–5 min` screensaver prima dello standby fisico).
+- Su Home Assistant, sveglia il tablet via MQTT (ricaricando la pagina **solo** se era in standby):
+  ```yaml
+  alias: WallPanel Tablet - Sveglia su movimento PIR
+  mode: restart
+  triggers:
+    - trigger: state
+      entity_id: binary_sensor.tuo_sensore_movimento
+      to: "on"
+  actions:
+    - action: mqtt.publish
+      data:
+        topic: "wallpanel/mywallpanel/command"
+        payload: >-
+          {% if is_state('binary_sensor.mio_tablet_screen_on', 'off') %}
+            {"wake": true, "wakeTime": 90, "reload": true}
+          {% else %}
+            {"wake": true, "wakeTime": 90}
+          {% endif %}
+  ```
+- Dalla `v0.20.1`, un `PARTIAL_WAKE_LOCK` persistente + `WifiLock` ad alte prestazioni mantiene MQTT reattivo anche dopo oltre 6 ore consecutive di standby.
+
+### 3. Workaround Xiaomi HyperOS / MIUI
+HyperOS termina aggressivamente le app che usano la fotocamera in background a schermo spento (`ScreenOffCPUCheckKill`).
+- **Su HyperOS stock:** lascia `appPreventSleep: true`, attiva **Screensaver** + **Deep Dim a 2 stadi** (`screenSaverDeepDimMinutes: 5` → porta la luminosità a ~1% senza alterare quella normale) e disattiva **Face Detection**.
+- **Soluzione definitiva:** se il tuo tablet supporta una ROM AOSP pulita (es. **crDroid**), il passaggio elimina alla radice tutti i kill del produttore.
+
+### 4. Taratura Fotocamera
+- Usa **CameraX** (`useLegacyCamera: false`) con **`cameraRotate: 0`** (a differenza di Camera1, CameraX gestisce automaticamente la rotazione del sensore).
+- Risoluzione **`640x480`** (bilanciata) oppure **`320x240`** (minore CPU).
+- **`cameraMotionLeniency`:** valore più basso = più sensibile (`8–12` in stanze poco illuminate, `20` default).
+
+### 5. Nota su Device Owner
+Attiva Device Owner su un tablet senza account utente (`dpm set-device-owner ...`). Ricorda che finché Device Owner è attivo, Android può bloccare l'aggiunta di account OEM (come Account Xiaomi), lo Sblocco OEM e la disinstallazione normale dell'app finché non viene disattivato.
 
 ---
 
